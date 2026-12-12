@@ -1,0 +1,227 @@
+@font-face{font-family:PixelCraft Inter;src:url('./pixelcraft-inter.woff2') format('woff2');font-weight:400 700;font-display:swap}
+@font-face{font-family:PixelCraft Italianno;src:url('./pixelcraft-italianno.woff2') format('woff2');font-weight:400;font-display:swap}
+@media screen{
+  :is(.trial-dark,.pixelcraft-payroll){font-family:"PixelCraft Inter",Inter,system-ui,sans-serif}
+  .pc-brand-mark{position:relative;display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:12px;background:#111616;border:1px solid #ffffff1a;color:white}
+  .pc-brand-mark i{position:absolute;top:-3px;right:-3px;width:8px;height:8px;background:#bcea3e;border-radius:50%;box-shadow:0 0 8px #bcea3e}
+  .pc-brand-stroke{stroke:#bcea3e}
+  .pc-wordmark{font-weight:600;letter-spacing:-.05em;color:white}
+  .pc-wordmark b{font-weight:inherit;color:#bcea3e}
+  .pc-script{font-family:"PixelCraft Italianno","Segoe Script",cursive;font-weight:400;font-style:normal;color:#bcea3e;letter-spacing:0;white-space:nowrap;line-height:.9}
+  .pc-kicker{color:#bcea3e;font-size:11px;font-weight:600;letter-spacing:.15em}
+  .pc-kicker>span{display:inline-block;margin-inline-end:8px;width:7px;height:7px;background:#bcea3e;border-radius:50%;box-shadow:0 0 8px #bcea3e77}
+  #shared-main.pc-login-main{max-width:1280px;padding:clamp(34px,8vw,110px) clamp(18px,5vw,64px) 64px}
+  .pc-login-grid{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,.94fr);align-items:center;gap:clamp(26px,6vw,90px);position:relative;isolation:isolate}
+  .pc-login-grid::before{content:"";position:absolute;inset:-15% -4%;pointer-events:none;z-index:-1;background:radial-gradient(ellipse 60% 60% at 82% 45%,#bcea3e13,transparent)}
+  .pc-login-intro h1{margin:18px 0 20px;line-height:1.02;letter-spacing:-.06em;font-size:clamp(40px,6.4vw,88px);font-weight:600;color:white;text-wrap:balance}
+  .pc-login-intro h1 .pc-script{font-size:1.24em}
+  .pc-login-intro>p:not(.pc-kicker){color:#a9b6b5;font-size:clamp(15px,1.4vw,18px);max-width:31ch}
+  .pc-proof{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px}
+  .pc-proof span{border:1px solid #ffffff15;border-radius:999px;padding:7px 12px;background:#151a1a;color:#d1dddd;font-size:12px}
+  html .trial-dark .pc-login-card{margin:0;width:100%;border-radius:20px;border-color:#ffffff1a;background:#151a1a;box-shadow:0 12px 48px #0006;padding:clamp(5px,1vw,16px)}
+  .pc-login-card .panel-head{border:0;padding-bottom:0}
+  .pc-login-card .panel-head h2{margin-top:7px;font-size:30px;font-weight:600;letter-spacing:-.045em}
+  .pc-login-card .field input{min-height:50px;border-color:#ffffff20;border-radius:12px;background:#111616}
+  .pc-login-card .panel-foot{display:flex;gap:12px 18px;flex-wrap:wrap;border-color:#ffffff15}
+  .pc-login-card .panel-foot a{display:inline-flex;align-items:center;gap:5px;color:#d4dfdd;text-underline-offset:3px;font-size:13px}
+  .pc-login-card .panel-foot a:hover{color:#bcea3e}
+  html .trial-dark .pc-cta,html .pixelcraft-payroll .button.primary.hero-action{min-height:50px;background:#c8f53c;border-color:#c8f53c;color:#080d0d;transition:background-color 200ms,box-shadow 200ms,transform 200ms cubic-bezier(.25,1,.5,1)}
+  html .trial-dark .pc-cta:hover,html .pixelcraft-payroll .button.primary.hero-action:hover{background:#d6ff47;box-shadow:0 0 25px #bcea3e40}
+  .pc-arrow{flex:none;transition:transform 200ms cubic-bezier(.25,1,.5,1)}
+  .pc-cta:hover .pc-arrow{transform:translate(2px,-2px)}
+  .pixelcraft-payroll .dashboard-hero{min-height:260px;isolation:isolate}
+  .pixelcraft-payroll .dashboard-hero h1{font-size:clamp(35px,4.3vw,62px);font-weight:600;letter-spacing:-.065em}
+  .pixelcraft-payroll .overview-emphasis{font:400 1.18em/.9 "PixelCraft Italianno","Segoe Script",cursive;color:#bcea3e;letter-spacing:0;white-space:nowrap}
+  .pixelcraft-payroll .overview-emphasis::after{content:"."}
+  .pixelcraft-payroll .dashboard-hero .hero-copy{max-width:74%;padding:clamp(20px,2.4vw,34px)}
+  .pc-hero-art{position:absolute;right:2%;top:8%;width:35%;height:86%;display:grid;place-items:center;color:#bcea3e;pointer-events:none;z-index:-1}
+  .pc-hero-art>div{z-index:1}
+  .pc-hero-art .pc-brand-mark{width:64px;height:64px;border-radius:16px;box-shadow:0 0 26px #bcea3e20}
+  .pc-hero-art .pc-brand-mark svg{width:34px;height:34px}
+  .pc-orbit{position:absolute;aspect-ratio:1;width:95%;max-width:220px;border:1px solid #bcea3e40;border-radius:50%;transform:rotate(-35deg) scaleY(.63)}
+  .pc-orbit-b{transform:rotate(35deg) scaleY(.66)}
+  .pc-orbit-c{transform:rotate(90deg) scaleY(.64);border-color:#ffffff26}
+  .pixelcraft-payroll :is(.dash-metric,.analytics-card){border-color:#ffffff15;box-shadow:0 4px 24px -1px #0004;border-radius:16px}
+  .pixelcraft-payroll .dash-metric-icon{background:#bcea3e1c;color:#c9ef70}
+  .pixelcraft-payroll .dashboard-hero .hero-period{letter-spacing:.01em;background:#111616;border:1px solid #ffffff18;color:#c9ef70}
+  @media(max-width:720px){
+    .pc-login-grid{grid-template-columns:1fr;gap:26px}
+    #shared-main.pc-login-main{padding-top:36px}
+    .pc-login-intro h1{margin:13px 0 12px}
+    .pc-proof{margin-top:14px}
+    .pixelcraft-payroll .dashboard-hero .hero-copy{max-width:100%}
+    .pc-hero-art{opacity:.34;right:0;width:42%}
+  }
+  @media(prefers-reduced-motion:no-preference){
+    .pc-login-grid{animation:pc-appear 400ms cubic-bezier(.16,1,.3,1) both}
+    @keyframes pc-appear{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  }
+  @media(prefers-reduced-motion:reduce){.pc-cta,.pc-arrow{transition:none!important}}
+}
+
+@media screen{
+  #signup-main.pc-login-main{max-width:1280px}
+  .pc-trial-card .pc-plan-price{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;padding:clamp(14px,2vw,22px);margin:9px 10px 0;border:1px solid #bcea3e35;border-radius:16px;background:linear-gradient(145deg,#bcea3e15,#bcea3e04)}
+  .pc-plan-price strong{display:block;font-size:clamp(22px,2.3vw,30px);font-weight:600;letter-spacing:-.04em;color:#fff}
+  .pc-plan-price .pc-kicker{margin-bottom:5px}
+  .pc-plan-price small{display:block;color:#b2c0b9}
+  .pc-trial-steps{display:grid;gap:13px;min-width:0;overflow-wrap:anywhere}
+  .pc-trial-steps h2{font-size:clamp(19px,2vw,24px);font-weight:600;letter-spacing:-.035em}
+  .pc-trial-steps p:not(.form-error){color:#b2c0b9}
+  .pc-trial-steps .pc-cta{width:100%;text-align:center}
+  .pc-trial-links{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 15px}
+  .pc-trial-link{display:inline-flex;align-items:center;min-height:44px;width:fit-content;color:#d4dfdd;text-underline-offset:4px;font-size:13px}
+  .pc-trial-link:hover{color:#bcea3e}
+  .pc-trial-note{border-left:2px solid #bcea3e70;padding:8px 0 8px 11px;font-size:13px}
+  .pc-trial-grid .pc-script{white-space:normal}
+  @media(max-width:390px){.pc-trial-card .pc-plan-price{margin-inline:4px}.pc-plan-price strong{font-size:20px}}
+}
+
+
+/* Make the branded work area consistent beyond the opening dashboard. */
+@media screen {
+  .pixelcraft-payroll :is(.roster-card,.policy-group,.report-period,.workflow-surface,.approval-surface,
+    .attendance-day-panel,.attendance-count,.file-zone,.report-range,.payslip-net,.attendance-times div){
+    background:var(--pc-surface);color:var(--pc-text);border-color:var(--pc-line)
+  }
+  .pixelcraft-payroll :is(.section-title,.section-title h2,.policy-group h3,.policy-group dd,.roster-identity strong,
+    .payslip-net strong,.payslip-grid h3,.attendance-times dd,.attendance-totals dd,.attendance-punches h4,
+    .attendance-day-head h3,.calendar-month-select h3,.field,.page-hero .page-hero-copy){
+    color:var(--pc-text)
+  }
+  .pixelcraft-payroll :is(.attendance-count small,.attendance-times dt,.attendance-punches li,
+    .attendance-punches small,.chart-key,.privacy,.payslip-net small,th,.attendance-grid th){
+    color:var(--pc-muted)
+  }
+  .pixelcraft-payroll :is(.employee-panel,.report-period,.roster-card,.policy-group,.attendance-day-panel) {
+    --tone-ink:#d5ebc6; --tone-soft:#233124; --tone-edge:#3b4d39;
+  }
+  .pixelcraft-payroll :is(.attendance-switch,.attendance-grid th,.attendance-grid th.calendar-weekend,
+     .attendance-grid .calendar-pad,th) {background:var(--pc-field);border-color:var(--pc-line)}
+  .pixelcraft-payroll .calendar-date,.pixelcraft-payroll .calendar-date.is-upcoming{background:var(--pc-surface);color:var(--pc-text)}
+  .pixelcraft-payroll .calendar-date:is(:hover,:focus-visible){background:#253127}
+  .pixelcraft-payroll .calendar-date[aria-pressed="true"]{background:#223025;box-shadow:inset 0 0 0 2px var(--pc-lime)}
+  .pixelcraft-payroll .calendar-date[aria-current="date"] .calendar-number,
+  .pixelcraft-payroll .attendance-switch .button[aria-pressed="true"]{background:var(--pc-lime);color:var(--pc-night)}
+  .pixelcraft-payroll :is(.policy-group,.payslip-net) .surface-icon{background:#263322;color:#c9ef70}
+  .pixelcraft-payroll .gate-indicator{background:#3c3527;color:#ffe2a3}
+  .pixelcraft-payroll .feature-gated{border-color:#464036}
+  .pixelcraft-payroll :is(.roster-card,.report-period,.policy-group,.attendance-day-panel) :is(dl div, li) {border-color:var(--pc-line)}
+  .pixelcraft-payroll :is(a.text-button,button.text-button){color:#c9ef70}
+  @media(max-width:520px){
+    .pixelcraft-payroll .table-wrap{max-width:100%;overflow-x:auto}
+    .pixelcraft-payroll :is(.roster-actions,.attendance-day-actions,.report-range){flex-wrap:wrap}
+    .pixelcraft-payroll .subscription-banner{align-items:flex-start;gap:4px}
+    .pixelcraft-payroll .calendar-date{min-height:44px}
+  }
+}
+@media screen {
+  .pixelcraft-payroll .roster-facts strong,
+  .pixelcraft-payroll :is(.report-period,.policy-group,.attendance-day-panel) dd,
+  .pixelcraft-payroll :is(.history-period,.review-list,.payslip-grid,.attendance-panel) strong {
+    color:var(--pc-text);
+  }
+  .pixelcraft-payroll .workspace-nav button[aria-current]:is(:hover,:focus-visible) {
+    background:var(--pc-lime);color:var(--pc-night);
+  }
+  .pixelcraft-payroll .feature-gated .gate-indicator{white-space:nowrap}
+  .pixelcraft-payroll .switch:focus-visible,.pixelcraft-payroll .button:focus-visible{outline-offset:2px}
+}
+
+@media screen {
+  .sample-payroll .sample-context {
+    display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:8px 12px; margin-bottom:12px;
+    border:1px solid #e0d8f4; border-radius:12px; background:#f4efff; font-size:12px; color:#514174;
+  }
+  .sample-payroll .sample-context a { margin-left:auto; color:#503399; text-underline-offset:3px; }
+  .pixelcraft-payroll .sample-context { background:#182118; color:#dceaca; border-color:#344332; }
+  .pixelcraft-payroll .sample-context strong { color:#f0f6e7; }
+  .pixelcraft-payroll .sample-context a { color:#c8f27a; }
+  .payroll-workspace .brand-sub { text-transform:uppercase; }
+  .payroll-workspace .workspace-wordmark b { font-weight:inherit; }
+  .pixelcraft-payroll .workspace-wordmark { font-weight:600; letter-spacing:-.05em; }
+  .pixelcraft-payroll .workspace-wordmark b { color:var(--pc-lime); }
+  .payroll-workspace:not(.pixelcraft-payroll) .workspace-dark,
+  .pixelcraft-payroll :is(.workspace-light,.brand .workspace-light,.hero-desk) { display:none; }
+  .payroll-workspace .theme-switch { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; min-width:44px; }
+  .pixelcraft-payroll .theme-switch[aria-pressed="true"] { background:#283426; color:#dcf6a4; border-color:#566744; }
+  .payroll-workspace :is(.payslip-grid,.report-period) :is(dt,dd) { overflow-wrap:anywhere; }
+  .payroll-workspace :is(.roster-facts,.payslip-grid,.report-period,.employee-panel) :is(dd,.amount,strong) { font-variant-numeric:tabular-nums; }
+  .payroll-workspace :is(#import-exceptions,#employee-payroll):focus { outline:2px solid var(--accent); outline-offset:3px; }
+}
+
+@media screen {
+  .pixelcraft-payroll .dashboard-hero { min-height:228px; }
+  .pixelcraft-payroll .dashboard-hero .hero-copy { max-width:82%; }
+  .pixelcraft-payroll .hero-actions { margin-top:15px; }
+  .pixelcraft-payroll .employee-search {
+    background:var(--pc-field); color:#b7c9b5; border-color:#455447; box-shadow:none;
+  }
+  .pixelcraft-payroll .employee-search:focus-within { border-color:var(--pc-lime); outline:2px solid var(--pc-lime); outline-offset:2px; }
+  .pixelcraft-payroll .employee-search input::placeholder { color:#a4b0ad; }
+  .pixelcraft-payroll .table-person,.pixelcraft-payroll :is(.payslip-grid,.roster-facts,td,.report-period) :is(strong,dd) { color:var(--pc-text); }
+  .pixelcraft-payroll .report-period dt { color:#cbd6c9; }
+  .pixelcraft-payroll .table-person:hover strong { color:#d8f999; }
+  .pixelcraft-payroll :is(.surface-icon,.workspace-icon,.avatar,.empty-icon) {
+    background:#243024;color:#d4efad;border-color:#42553e;
+  }
+  .pixelcraft-payroll .page-hero-art>div { background:#233025;color:#d4efad;border-color:#52674a; }
+  .pixelcraft-payroll .page-hero-art::before,.pixelcraft-payroll .page-hero-art::after { border-color:#78954a68; }
+  .pixelcraft-payroll :is(.pill.violet,.pill.green,.pill.amber) { background:#30383a;color:#dce6e0; }
+  .pixelcraft-payroll .pill.green { background:#203a29;color:#acf1bd; }
+  .pixelcraft-payroll .pill.amber { background:#433721;color:#ffe0a3; }
+  .pixelcraft-payroll .pill.violet { background:#302c45;color:#e5dafe; }
+  .pixelcraft-payroll .dash-metric :is(.dash-spark,.metric-spark) { opacity:.8; }
+  .pixelcraft-payroll .dash-spark path { stroke:#92b56f; }
+  .pixelcraft-payroll :is(.donut-value small,.hours-list strong) { color:#cbd6c9; }
+  .pixelcraft-payroll .panel-foot :is(.muted,small), .pixelcraft-payroll .attendance-caption { color:#abb9b0; }
+  .pixelcraft-payroll :is(#import-exceptions,#employee-payroll):focus { outline-color:var(--pc-lime); }
+  .pixelcraft-payroll #notice { background:#26392b;color:#eef5e5;border:1px solid #4b684e; }
+  .pixelcraft-payroll .sample-inspector {
+    background:var(--pc-surface); color:var(--pc-text); border-color:#4a594b;
+  }
+  .pixelcraft-payroll .sample-inspector .modal-head { background:#202c23;color:var(--pc-text); }
+  .pixelcraft-payroll .sample-inspector .modal-head .button { color:#e1efdb; }
+  .payroll-workspace .sample-inspector .modal-body { max-height:65dvh; }
+
+  @media(min-width:960px) {
+    .payroll-workspace .sidebar { height:100dvh; overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; }
+    .payroll-workspace .sidebar > * { flex-shrink:0; }
+  }
+  @media(max-width:959px) {
+    .payroll-workspace .topbar { position:sticky; top:0; z-index:3; align-items:center; }
+    .payroll-workspace .top-actions { flex-wrap:nowrap; margin-left:auto; min-width:0; }
+    .payroll-workspace .month-select select { width:clamp(126px,34vw,144px); max-width:100%; padding-inline:5px; }
+    .payroll-workspace .theme-switch { padding-inline:8px; }
+    .payroll-workspace .theme-switch .theme-label { display:none; }
+    .payroll-workspace .mobile-brand .pc-brand-mark { width:32px;height:32px; }
+    .payroll-workspace .mobile-brand .brand-sub { font-size:9px; }
+    .payroll-workspace :is(#attendance-title,#import-exceptions,#employee-payroll,#review-section,.attendance-day-panel) { scroll-margin-top:72px; }
+    .payroll-workspace .button.calendar-arrow { min-width:44px; }
+    .sample-payroll .sample-context { margin-bottom:9px; }
+    .sample-payroll .sample-context a { margin-left:0; display:inline-flex; align-items:center; min-height:44px; }
+    .pixelcraft-payroll .dashboard-hero { min-height:0; }
+    .pixelcraft-payroll .dashboard-hero .hero-copy { max-width:100%; }
+    .pixelcraft-payroll .dashboard-hero h1 { font-size:clamp(30px,8.5vw,44px); }
+    .payroll-workspace .report-range { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
+    .payroll-workspace .report-range .field { min-width:0; }
+  }
+  @media(max-width:360px) {
+    .payroll-workspace .topbar,.payroll-workspace .top-actions { gap:3px; }
+    .payroll-workspace .mobile-brand :is(.pc-brand-mark,.logo) { display:none; }
+    .payroll-workspace .mobile-brand { font-size:16px; }
+  }
+  @media(max-width:650px) {
+    .pixelcraft-payroll .employee-panel .responsive tr,.pixelcraft-payroll .attendance-list .responsive tr {
+      background:#192120;color:#eaf1e9;border-color:#3b4b42;
+    }
+    .pixelcraft-payroll .employee-panel .responsive .amount { background:#283729;color:#e8f7ca; }
+    .pixelcraft-payroll .responsive td::before { color:#b5c1b8; }
+    .payroll-workspace .employee-tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .payroll-workspace .employee-tools .employee-search { grid-column:1/-1; }
+    .payroll-workspace .employee-tools .button { padding-inline:7px; line-height:1.25; }
+    .payroll-workspace .exception-list li { flex-wrap:wrap; align-items:start; }
+    .payroll-workspace .exception-list li > div { flex:1 1 175px; min-width:0; }
+    .payroll-workspace .attendance-month-counts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+}
