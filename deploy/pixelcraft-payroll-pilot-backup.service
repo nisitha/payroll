@@ -1,0 +1,16 @@
+[Unit]
+Description=Create and validate a PixelCraft Payroll pilot backup
+
+[Service]
+Type=oneshot
+User=pixelcraft-payroll
+Group=pixelcraft-payroll
+WorkingDirectory=/opt/pixelcraft-payroll-pilot
+EnvironmentFile=/etc/pixelcraft-payroll-pilot.env
+UMask=0077
+ExecStart=/usr/bin/node /opt/pixelcraft-payroll-pilot/pilot.mjs backup
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+ReadWritePaths=/var/lib/pixelcraft-payroll-pilot/data /var/lib/pixelcraft-payroll-pilot/backups

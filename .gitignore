@@ -1,0 +1,16 @@
+work/
+outputs/
+node_modules/
+.private/
+.env
+.env.*
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.pending
+*.pem
+*.key
+*.crt
+*.csv
+*.zip

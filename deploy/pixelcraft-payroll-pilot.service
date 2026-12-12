@@ -1,0 +1,23 @@
+[Unit]
+Description=PixelCraft Payroll restricted Google pilot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pixelcraft-payroll
+Group=pixelcraft-payroll
+WorkingDirectory=/opt/pixelcraft-payroll-pilot
+EnvironmentFile=/etc/pixelcraft-payroll-pilot.env
+UMask=0077
+ExecStart=/usr/bin/node /opt/pixelcraft-payroll-pilot/pilot.mjs
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+ReadWritePaths=/var/lib/pixelcraft-payroll-pilot/data
+
+[Install]
+WantedBy=multi-user.target

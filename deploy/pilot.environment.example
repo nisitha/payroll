@@ -1,0 +1,8 @@
+NODE_ENV=production
+PORT=4188
+SUNETH_GOOGLE_CALLBACK=https://payroll.pixelcraftlk.com/auth/google/callback
+SUNETH_GOOGLE_CLIENT_ID=
+SUNETH_GOOGLE_CLIENT_SECRET=
+PIXELCRAFT_PILOT_EMAILS=
+PIXELCRAFT_PILOT_DATA_DIR=/var/lib/pixelcraft-payroll-pilot/data
+PIXELCRAFT_PILOT_BACKUP_DIR=/var/lib/pixelcraft-payroll-pilot/backups

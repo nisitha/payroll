@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily verified SQLite backup for the PixelCraft Payroll pilot
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target
