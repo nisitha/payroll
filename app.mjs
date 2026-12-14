@@ -1,4 +1,4 @@
-import { calculate, coverage, planAttendanceImport, applyAttendanceImport, approve, manualInterval, parseAttendance,
+import { calculate, coverage, planAttendanceImport, applyAttendanceImport, approve, manualInterval, parseAttendance, groMarketPolicy, poyaDates,
   validDate, effectiveShift, effectivePolicy, requiresEPFBasisReview, legacyApprovedEPF, DEFAULT_POLICY,
   addManualPunch, voidManualPunch, updateLeave, addAdjustment, voidAdjustment, LEAVE_TYPES, ADJUSTMENT_TYPES, payrollRegister } from './payroll.mjs';
 import { openStore, loadWorkspace, saveWorkspace, createBackup, readBackup, planBackupRestore,
@@ -14,7 +14,8 @@ const sampleOnly = publicSample || location.pathname === '/sample';
 const sampleReturn = publicSample ? '../' : '/signup';
 const sampleReturnLabel = publicSample ? 'Back to PixelCraft Payroll' : 'Return to signup';
 const themeKey = 'pixelcraft-payroll-theme';
-const startWithGroMarket = new URLSearchParams(location.search).get('policy') === 'gro-market';
+const startWithGroMarket = document.body.hasAttribute('data-gro-market') ||
+  new URLSearchParams(location.search).get('policy') === 'gro-market';
 let darkTheme = false;
 try { darkTheme = localStorage.getItem(themeKey) === 'dark'; } catch {}
 
@@ -127,8 +128,14 @@ async function switchWorkspace(next) {
   if (saving) return;
   const saved = await loadWorkspace(db,next);
   workspace = saved || initialWorkspace(next);
-  if (!saved && next === 'live' && startWithGroMarket) {
-    workspace.policy = effectivePolicy({ ...workspace.policy, groMarket:true },true);
+  if (next === 'live' && startWithGroMarket) {
+    workspace.policy = groMarketPolicy(workspace.policy);
+    workspace.months = Object.fromEntries(Object.entries(workspace.months).map(([month,draft]) => {
+      if (draft.snapshot) return [month,draft];
+      const policy = groMarketPolicy(draft.policy,month);
+      if (JSON.stringify(policy) === JSON.stringify(draft.policy)) return [month,draft];
+      return [month,{ ...draft, policy, rulesConfirmed:false }];
+    }));
   }
   key = next;
   page = 'run';
@@ -651,7 +658,8 @@ function rules() {
   ];
   if (p.groMarket) groups.unshift(['GRO Market','rules','violet',[
     ['Mon–Fri and Sunday','8h work + 1h meal before OT'],['Saturday','4h work + 1h meal before OT · extra 3h at 1.5× on completion'],
-    ['Poya dates',p.holidays.join(', ') || 'Enter Poya dates in Edit pay rules'],['Paid leave','4 days per month'],
+    ['Poya dates',p.holidays.join(', ') || (active ? 'Enter dates in Edit pay rules' : 'Filled automatically for each month')],
+    ['Paid leave','4 days per month'],['EPF and ETF','Basic salary only'],
   ]]);
   return heading('Pay rules', active ? `Review the rules for ${monthLabel(workspace.selected)}.` : 'Set the organization defaults used when creating a month.',
     btn(dashIcon('rules') + 'Workspace settings','settings')) +
@@ -722,13 +730,14 @@ function calendarMonth(person, month) {
   const observed = new Map(person.days.map(day => [day.date, day]));
   const counts = Object.fromEntries(Object.keys(attendanceStates).map(state => [state,0]));
   const active = draft();
-  const holidays = (active.snapshot?.policy || active.policy).holidays;
+  const policy = active.snapshot?.policy || active.policy;
+  const holidays = policy.holidays;
   const dates = Array.from({ length: days }, (_, index) => {
     const date = month + '-' + String(index + 1).padStart(2,'0');
     const record = observed.get(date);
     const state = statusForDate(person, record, date, today, holidays);
     counts[state]++;
-    return { date, day: index + 1, record, state, today: date === today };
+    return { date, day: index + 1, record, state, poya:policy.groMarket && holidays.includes(date), today: date === today };
   });
   return { offset, dates, counts };
 }
@@ -796,9 +805,9 @@ function calendarGrid(person, month, model, active) {
       const label = attendanceStates[cell.state];
       const pressed = cell === selected;
       return `<td><button type="button" class="calendar-date is-${cell.state}" data-action="attendance-date" data-date="${cell.date}" data-state="${cell.state}"
-        aria-label="${attendanceDateFormat.format(new Date(cell.date + 'T00:00:00Z'))}, ${label.label}" aria-controls="attendance-day-panel"
+        aria-label="${attendanceDateFormat.format(new Date(cell.date + 'T00:00:00Z'))}, ${cell.poya ? 'Poya, ' : ''}${label.label}" aria-controls="attendance-day-panel"
         aria-pressed="${pressed}" tabindex="${pressed ? 0 : -1}"${cell.today ? ' aria-current="date"' : ''}>
-        <span class="calendar-number">${cell.day}</span><span class="calendar-tag"><span class="calendar-mark" aria-hidden="true">${label.mark}</span><span class="calendar-tag-text">${label.short}</span></span></button></td>`;
+        <span class="calendar-number">${cell.day}</span><span class="calendar-tag"><span class="calendar-mark" aria-hidden="true">${cell.poya ? 'P' : label.mark}</span><span class="calendar-tag-text">${cell.poya ? 'Poya' : label.short}</span></span></button></td>`;
     }).join('')}</tr>`).join('');
   return `<div class="attendance-calendar-layout">
     <div><p class="sr-only" id="calendar-keys">Use arrow keys to move between dates and update the details. Tab moves past the calendar.</p>
@@ -1011,6 +1020,28 @@ const daysPay = [['standard','Standard schedule calculation'],['ot','All worked 
 function policyDialog(confirm) {
   const active = draft() ? editable() : null;
   const p = effectivePolicy(active?.policy || workspace.policy, active?.rulesConfirmed);
+  if (p.groMarket && startWithGroMarket && key === 'live') {
+    const month = active ? workspace.selected : '';
+    dialog(confirm ? 'Review and confirm pay rules' : 'Edit pay rules', `
+      <h3>GRO Market payroll rules</h3>
+      <p class="muted">Daily OT starts after 9 hours, including the meal break. Saturday OT starts after 5 hours, including the meal break, with 3 additional hours at 1.5× when the full Saturday is worked. The first three daily OT hours are paid at 1.5× and the rest at 2×.</p>
+      <p class="muted">Full-day Poya pay is one day of basic salary. EPF and ETF use basic salary. Paid leave is 4 days per month.</p>
+      ${active ? `<label class="field"><span>Poya dates (YYYY-MM-DD)</span><textarea name="poya" rows="2">${p.holidays.join(', ')}</textarea></label>
+        <p class="muted">${poyaDates(month).length ? 'Official Poya dates are filled automatically.' : 'The built-in Poya calendar covers 2025–2027. Enter the official dates for this month.'}</p>` :
+        '<p class="muted">Poya dates fill in when you open a payroll month.</p>'}
+      <label class="field"><span>Expected first punch for unlabeled attendance</span><input type="time" name="punchStart" value="${p.shift.start}" required></label>
+      ${confirm ? check('confirmed','I have reviewed these settings for this payroll month.') : ''}
+    `, async data => {
+      const holidays = String(data.get('poya') ?? '').split(/[,\s]+/).filter(Boolean);
+      if (holidays.some(date => !validDate(date) || !date.startsWith(month + '-'))) throw Error('Enter valid Poya dates for this month.');
+      if (confirm && !data.has('confirmed')) throw Error('Confirm that you have reviewed this month’s settings.');
+      const policy = groMarketPolicy({ ...p, holidays, shift:{ ...p.shift, start:data.get('punchStart') } },month);
+      if (active) await setDraft({ ...active, policy, rulesConfirmed:confirm });
+      else await commit({ ...workspace, policy });
+      tell(confirm ? 'Month pay rules confirmed.' : 'Pay rules saved.');
+    }, confirm ? 'Confirm pay rules' : 'Save pay rules', { full:true, icon:'rules', tone:'violet' });
+    return;
+  }
   dialog(confirm ? 'Review and confirm pay rules' : 'Edit pay rules', `
     ${check('groMarket','Use GRO Market payroll rules',p.groMarket)}
     <p class="muted">GRO Market uses daily punch duration, a one-hour meal break, Saturday extra OT and basic-only EPF and ETF. Mark Poya dates below for full-day additional pay.</p>

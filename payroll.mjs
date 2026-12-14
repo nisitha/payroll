@@ -9,6 +9,24 @@ export const DEFAULT_POLICY = {
 const { repeatStart: currentRepeatStart, ...previousDefaults } = DEFAULT_POLICY;
 const LEGACY_DEFAULT_POLICY = { ...previousDefaults, infer: false, arrival: 60, epfBasis: 'gross' };
 
+// Sri Lankan Full Moon Poya dates from the CBSL 2025 calendar and Gazettes 2438/22 and 2493/05.
+const poyaByYear = {
+  '2025':['01-13','02-12','03-13','04-12','05-12','06-10','07-10','08-08','09-07','10-06','11-05','12-04'],
+  '2026':['01-03','02-01','03-02','04-01','05-01','05-30','06-29','07-29','08-27','09-26','10-25','11-24','12-23'],
+  '2027':['01-22','02-20','03-22','04-20','05-19','06-18','07-18','08-16','09-15','10-15','11-13','12-13'],
+};
+
+export function poyaDates(month) {
+  const year = month.slice(0,4);
+  return (poyaByYear[year] || []).map(date => year + '-' + date).filter(date => date.startsWith(month + '-'));
+}
+
+export function groMarketPolicy(policy,month = '') {
+  const manualDates = policy.groMarket && month ? policy.holidays.filter(date => date.startsWith(month + '-')) : [];
+  return effectivePolicy({ ...policy, groMarket:true,
+    holidays:[...new Set([...poyaDates(month),...manualDates])].sort() },true);
+}
+
 export function effectivePolicy(policy, rulesConfirmed = false) {
   const untouchedLegacy = !rulesConfirmed && policy.repeatStart == null &&
     Object.entries(LEGACY_DEFAULT_POLICY).every(([key, oldValue]) => key === 'shift' ?
@@ -17,6 +35,7 @@ export function effectivePolicy(policy, rulesConfirmed = false) {
   return {
     ...policy,
     ...(policy.groMarket ? { divisor:30, standard:480, ot:150, double:200,
+      shift:{ ...policy.shift, break:60, days:[0,1,2,3,4,5,6] }, rest:'standard', holiday:'standard',
       otBasis:'basic', epfBasis:'basic', etfBasis:'basic' } : {}),
     repeatStart: policy.repeatStart ?? currentRepeatStart,
     ...(untouchedLegacy ? { infer: DEFAULT_POLICY.infer, arrival: DEFAULT_POLICY.arrival } : {}),
@@ -137,7 +156,7 @@ function automatic(punches, shift, policy) {
   const incomplete = exception => ({ exception, ignoredRepeats });
   if (!punches.length) return incomplete('No valid punches');
   const plannedStart = seconds(shift.start), plannedEnd = seconds(shift.end);
-  if (plannedEnd <= plannedStart) return incomplete('Overnight shift requires review');
+  if (!policy.groMarket && plannedEnd <= plannedStart) return incomplete('Overnight shift requires review');
   const [first] = punches;
   const start = seconds(first.time);
   let endIndex = 1;
@@ -469,7 +488,8 @@ export function addManualPunch(workspace,input,now = new Date().toISOString()) {
     ['__proto__','prototype','constructor'].includes(id) || !validTime(time) ||
     !['IN','OUT'].includes(direction) || !reason || reason.length > 500) throw Error('Enter a valid date, employee, time, direction and reason.');
   const month = date.slice(0,7);
-  const draft = workspace.months[month] || { ...makeDraft({ punches:[], issues:[], excluded:0, duplicates:0 },workspace.policy), roster:{} };
+  const policy = workspace.policy.groMarket ? groMarketPolicy(workspace.policy,month) : workspace.policy;
+  const draft = workspace.months[month] || { ...makeDraft({ punches:[], issues:[], excluded:0, duplicates:0 },policy), roster:{} };
   const updated = changeManualPunch(draft,{ id,name,date },original => {
     if (original.some(p => !p.voidReason && p.direction === direction && p.time === time)) {
       throw Error('That manual punch is already recorded.');
@@ -535,7 +555,8 @@ export function applyAttendanceImport(workspace, plan, basic, replace = false) {
     const ids = new Set([...batch.punches.map(punch => punch.id),...Object.keys(prior?.manualPunches || {}),...Object.keys(prior?.reviews || {})]);
     const saved = { ...workspace.roster, ...prior?.roster };
     const localRoster = Object.fromEntries([...ids].filter(id => Object.hasOwn(saved, id)).map(id => [id, saved[id]]));
-    months[month] = { ...makeDraft(batch, workspace.policy, prior), roster: localRoster };
+    const policy = workspace.policy.groMarket ? groMarketPolicy(workspace.policy,month) : workspace.policy;
+    months[month] = { ...makeDraft(batch, policy, prior), roster: localRoster };
     counts.imported++;
   }
   if (basic != null) {

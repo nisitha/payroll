@@ -22,5 +22,6 @@ await writeFile(join(destination, 'index.html'), page
   .replace('  <meta charset="utf-8">', `  <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">`)
   .replaceAll('href="/', 'href="./')
+  .replace('<body class="payroll-workspace">','<body class="payroll-workspace" data-gro-market>')
   .replace('src="/app.mjs"', 'src="./app.js"'));
 await writeFile(join(destination, '.nojekyll'), '');

@@ -2,13 +2,30 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initialWorkspace } from '../demo.mjs';
 import { HEADER, addManualPunch, voidManualPunch, approve, calculate, planAttendanceImport, applyAttendanceImport, parseAttendance,
-  updateLeave, addAdjustment, voidAdjustment, payrollRegister, makeDraft, DEFAULT_POLICY } from '../payroll.mjs';
+  updateLeave, addAdjustment, voidAdjustment, payrollRegister, makeDraft, groMarketPolicy, DEFAULT_POLICY } from '../payroll.mjs';
 import { createBackup, planBackupRestore, readBackup, statementZip } from '../storage.mjs';
 
 const month = '2026-11';
 const now = new Date('2026-12-07T00:00:00Z');
 const decode = (source, key = 'demo') => readBackup(JSON.stringify(createBackup(source,key,now)),key);
 const plain = value => JSON.parse(JSON.stringify(value));
+
+test('GRO Market CSV import fills official Poya dates for each detected month', () => {
+  const workspace = { ...initialWorkspace('live'), policy:groMarketPolicy(DEFAULT_POLICY) };
+  const dates = ['2026-05-01','2026-05-02','2026-05-30','2027-02-20'];
+  const parsed = parseAttendance([HEADER,...dates.flatMap(date => [
+    `Sample,001,001,${date},08:00:00,IN,1,0,0,0,1`,
+    `Sample,001,001,${date},17:00:00,OUT,1,0,0,0,2`,
+  ])].join('\n'));
+  const { workspace:imported } = applyAttendanceImport(workspace,planAttendanceImport(parsed,workspace),3000000);
+  const may = imported.months['2026-05'];
+  const february = imported.months['2027-02'];
+  assert.deepEqual(may.policy.holidays,['2026-05-01','2026-05-30']);
+  assert.deepEqual(february.policy.holidays,['2027-02-20']);
+  assert.equal(calculate(may,may.roster).people[0].pay.poyaPay,200000);
+  assert.equal(calculate(february,february.roster).people[0].pay.poyaPay,100000);
+  assert.deepEqual(groMarketPolicy(may.policy,'2028-01').holidays,[]);
+});
 
 test('GRO Market import applies the Saturday threshold, Poya pay, leave and basic-only contributions', () => {
   const month = '2026-10';
