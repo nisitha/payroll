@@ -14,6 +14,7 @@ const sampleOnly = publicSample || location.pathname === '/sample';
 const sampleReturn = publicSample ? '../' : '/signup';
 const sampleReturnLabel = publicSample ? 'Back to PixelCraft Payroll' : 'Return to signup';
 const themeKey = 'pixelcraft-payroll-theme';
+const startWithGroMarket = new URLSearchParams(location.search).get('policy') === 'gro-market';
 let darkTheme = false;
 try { darkTheme = localStorage.getItem(themeKey) === 'dark'; } catch {}
 
@@ -124,7 +125,11 @@ function editable() {
 }
 async function switchWorkspace(next) {
   if (saving) return;
-  workspace = (await loadWorkspace(db, next)) || initialWorkspace(next);
+  const saved = await loadWorkspace(db,next);
+  workspace = saved || initialWorkspace(next);
+  if (!saved && next === 'live' && startWithGroMarket) {
+    workspace.policy = effectivePolicy({ ...workspace.policy, groMarket:true },true);
+  }
   key = next;
   page = 'run';
   selectedId = '';
@@ -644,6 +649,10 @@ function rules() {
     ['Overtime','rules','violet',[['OT / double OT',p.ot / 100 + '× / ' + p.double / 100 + '×'],['Rate divisor',p.divisor + ' days × ' + hours(p.standard)]]],
     ['EPF and ETF','pay','amber',[['EPF earnings basis',epfLabel],['EPF employee / employer',p.epfEmployee / 100 + '% / ' + p.epfEmployer / 100 + '%'],['ETF employer',p.etfEmployer / 100 + '%']]],
   ];
+  if (p.groMarket) groups.unshift(['GRO Market','rules','violet',[
+    ['Mon–Fri and Sunday','8h work + 1h meal before OT'],['Saturday','4h work + 1h meal before OT · extra 3h at 1.5× on completion'],
+    ['Poya dates',p.holidays.join(', ') || 'Enter Poya dates in Edit pay rules'],['Paid leave','4 days per month'],
+  ]]);
   return heading('Pay rules', active ? `Review the rules for ${monthLabel(workspace.selected)}.` : 'Set the organization defaults used when creating a month.',
     btn(dashIcon('rules') + 'Workspace settings','settings')) +
     epfWarning(active) + `<section class="panel workflow-surface"><div class="panel-head">${sectionTitle(active ? 'Month policy' : 'Organization policy',
@@ -852,7 +861,8 @@ function payslipStatement(person, month, approved, brand) {
   if (!pay) notes.push('Salary figures are unavailable for this record.');
   if (brand?.name) notes.push('Generated with PixelCraft Payroll.');
   const extraDeductions = (pay?.advances || 0) + (pay?.otherDeductions || 0);
-  const compact = person.name.length > 72 || person.id.length > 32 || pay?.additionalEarnings || pay?.leaveDeduction || extraDeductions;
+  const compact = person.name.length > 72 || person.id.length > 32 || pay?.additionalEarnings || pay?.leaveDeduction ||
+    pay?.saturdayOvertime || pay?.poyaPay || extraDeductions;
   return `<article class="print-payslip${compact ? ' print-payslip-long' : ''}" aria-label="Payroll statement">
     <header class="print-statement-header"><div>
       ${brand?.name ? `<div class="print-brand">${brand.logo ? '<canvas class="brand-canvas" aria-hidden="true"></canvas>' : ''}<p>${esc(brand.name)}</p></div>` :
@@ -869,7 +879,7 @@ function payslipStatement(person, month, approved, brand) {
       <table>${columns}<tbody>
       ${row('Basic monthly salary',pay?.basic)}${row('Monthly allowances',pay?.allowance)}
       ${row('Overtime pay',pay?.overtime)}${row('Double overtime pay',pay?.doubleOvertime)}
-      ${pay?.additionalEarnings ? row('Additional earnings',pay.additionalEarnings) : ''}
+      ${extraEarningLines(pay).map(([label,amount]) => row(label,amount)).join('')}
       </tbody><tfoot>${row('Gross earnings',pay?.gross)}</tfoot></table>
     </section>
     <section class="print-section" aria-label="Employee deductions">
@@ -911,16 +921,26 @@ function detail(data) {
     ${pay ? `<div class="payslip-net tone-teal"><span class="surface-icon">${dashIcon('pay')}</span><div><small>Net before tax</small>
       <strong><span>LKR</span> ${money(pay.net)}</strong></div></div><div class="payslip-grid">
       <section><h3>Earnings and deductions</h3><dl>${payLines([['Basic monthly salary',pay.basic],['Monthly allowances',pay.allowance],['Overtime pay',pay.overtime],['Double overtime pay',pay.doubleOvertime],
-        ...(pay.additionalEarnings ? [['Additional earnings',pay.additionalEarnings]] : []), ['Gross pay',pay.gross],['Employee EPF deduction',pay.employeeEPF],
+        ...extraEarningLines(pay), ['Gross pay',pay.gross],['Employee EPF deduction',pay.employeeEPF],
         ...(pay.leaveDeduction ? [['Leave and no-pay deductions',pay.leaveDeduction]] : []), ...(pay.advances ? [['Advance recovery',pay.advances]] : []),
         ...(pay.otherDeductions ? [['Other deductions',pay.otherDeductions]] : [])])}</dl></section>
       <section><h3>Contribution bases and employer costs</h3><dl>${payLines([['Overtime salary basis',pay.otBasis],['EPF earnings basis',pay.epfBase],['ETF earnings basis',pay.etfBase],['Employer EPF',pay.employerEPF],['Employer ETF',pay.employerETF],['Total employer cost',pay.cost]])}</dl></section>
     </div>` : surfaceEmpty('Pay calculation pending',p.identityPending ? 'Confirm this job ID’s identity to calculate pay.' :
       'Save this employee’s salary to calculate pay.','pay','', 'teal')}
-    <div class="panel-foot muted">Attendance · ${hours(p.counts.regular)} regular · ${hours(p.counts.ot)} OT · ${hours(p.counts.double)} double OT</div></section>
+    <div class="panel-foot muted">Attendance · ${hours(p.counts.regular)} regular · ${hours(p.counts.ot)} OT · ${hours(p.counts.double)} double OT
+      ${pay?.saturdayMinutes ? ' · ' + hours(pay.saturdayMinutes) + ' Saturday extra OT' : ''}
+      ${p.paidLeave == null ? '' : ' · Paid leave ' + p.paidLeave + ' of 4 days used · ' + Math.max(0,4 - p.paidLeave) + ' remaining'}</div></section>
     ${adjustmentsSection(p,active)}
     ${attendanceSection(p, active)}
     ${payslipStatement(p, workspace.selected, !!active.snapshot, statementBrand(active))}`;
+}
+
+function extraEarningLines(pay) {
+  if (!pay) return [];
+  return [['Saturday Additional OT',pay.saturdayOvertime],['Poya Day Additional Pay',pay.poyaPay],
+    ['Leave Allowance',pay.leaveAllowance],['Sales Allowance',pay.salesAllowance],
+    ['Additional earnings',(pay.additionalEarnings || 0) - (pay.leaveAllowance || 0) - (pay.salesAllowance || 0)]]
+    .filter(([,amount]) => amount);
 }
 
 function payLines(lines) {
@@ -992,6 +1012,8 @@ function policyDialog(confirm) {
   const active = draft() ? editable() : null;
   const p = effectivePolicy(active?.policy || workspace.policy, active?.rulesConfirmed);
   dialog(confirm ? 'Review and confirm pay rules' : 'Edit pay rules', `
+    ${check('groMarket','Use GRO Market payroll rules',p.groMarket)}
+    <p class="muted">GRO Market uses daily punch duration, a one-hour meal break, Saturday extra OT and basic-only EPF and ETF. Mark Poya dates below for full-day additional pay.</p>
     <h3>Default schedule</h3>${shiftFields(p.shift)}
     <h3>Overtime and special dates</h3><div class="form-grid">
       ${numField('Monthly divisor (days)','divisor',p.divisor,1,366)}
@@ -1001,7 +1023,7 @@ function policyDialog(confirm) {
       ${select('Overtime salary basis','otBasis',bases.slice(0,2),p.otBasis)}
       ${select('Rest-day treatment','rest',daysPay,p.rest)}
       ${select('Holiday treatment','holiday',daysPay,p.holiday)}</div>
-      <label class="field"><span>Holiday dates (YYYY-MM-DD, separated by commas or new lines)</span><textarea name="holidays" rows="2">${p.holidays.join(', ')}</textarea></label>
+      <label class="field"><span>Holiday dates (Poya dates for GRO Market, YYYY-MM-DD)</span><textarea name="holidays" rows="2">${p.holidays.join(', ')}</textarea></label>
     <h3>Punch validation</h3>
     ${check('infer','Automatically detect IN/OUT from unlabeled punches on aligned daytime shifts',p.infer)}
     <p class="muted">The first punch must be near the shift start and the last near the shift end. An accidental start repeat is measured from the first punch. Set the repeat window to 0 to disable it.</p>
@@ -1024,7 +1046,7 @@ function policyDialog(confirm) {
     const holidays = [...new Set(String(data.get('holidays')).split(/[,\s]+/).filter(Boolean))].sort();
     if (holidays.some(date => !validDate(date))) throw Error('Enter valid holiday dates in YYYY-MM-DD format.');
     if (confirm && !data.has('confirmed')) throw Error('Confirm that you have reviewed this month’s settings.');
-    const policy = { shift: readShift(data), holidays, infer: data.has('infer'),
+    const policy = { shift: readShift(data), holidays, infer: data.has('infer'), groMarket:data.has('groMarket'),
       divisor: number(data,'divisor',1,366), standard: number(data,'standard',1,1440),
       ot: number(data,'ot',100,1000,100), double: number(data,'double',100,1000,100),
       otBasis: data.get('otBasis'), rest: data.get('rest'), holiday: data.get('holiday'),
@@ -1034,10 +1056,11 @@ function policyDialog(confirm) {
       epfBasis: data.get('epfBasis'), etfBasis: data.get('etfBasis'),
       epfEmployee: number(data,'epfEmployee',0,10000,100), epfEmployer: number(data,'epfEmployer',0,10000,100),
       etfEmployer: number(data,'etfEmployer',0,10000,100) };
-    if (policy.double < policy.ot) throw Error('Double overtime must be at least the overtime multiplier.');
-    if (active) await setDraft({ ...active, policy, rulesConfirmed: confirm },
-      data.has('default') ? { policy } : {});
-    else await commit({ ...workspace, policy });
+    if (!policy.groMarket && policy.double < policy.ot) throw Error('Double overtime must be at least the overtime multiplier.');
+    const savedPolicy = effectivePolicy(policy,true);
+    if (active) await setDraft({ ...active, policy:savedPolicy, rulesConfirmed: confirm },
+      data.has('default') ? { policy:savedPolicy } : {});
+    else await commit({ ...workspace, policy:savedPolicy });
     tell(confirm ? 'Month pay rules confirmed.' : 'Pay rules saved.');
   }, confirm ? 'Confirm pay rules' : 'Save pay rules', { full:true, icon:'rules', tone:'violet' });
 }
@@ -1171,21 +1194,27 @@ function voidPunchDialog(id,date,index) {
 
 function leaveDialog(id,date) {
   const active = editable(), person = personById(id);
+  const groMarket = !!active.policy.groMarket;
   const previous = person.days.find(day => day.date === date)?.leave;
   dialog(previous ? 'Edit leave' : 'Record leave', `<p class="muted">${esc(person.name)} · ${date}</p>
-    ${select('Leave treatment','leaveKind',[...Object.entries(LEAVE_TYPES), ...(previous ? [['remove','Remove leave entry']] : [])],previous?.kind || 'paid')}
-    ${numField('Fixed deduction · LKR','leaveAmount',(previous?.amount || 0) / 100,0,10000000,0.01)}
+    ${select('Leave treatment','leaveKind',[...Object.entries(LEAVE_TYPES).filter(([key]) => !groMarket || key !== 'unpaid' || previous?.kind === key),
+      ...(previous ? [['remove','Remove leave entry']] : [])],previous?.kind || 'paid')}
+    ${groMarket ? select('Leave duration','leaveDays',[['1','Full day'],['0.5','Half day']],String(previous?.days ?? 1)) :
+      numField('Fixed deduction · LKR','leaveAmount',(previous?.amount || 0) / 100,0,10000000,0.01)}
     <label class="field"><span>Reason</span><textarea name="reason" rows="2" maxlength="500" required>${esc(previous?.reason)}</textarea></label>
-    <p class="muted">Paid leave retains monthly basic pay. For unpaid leave or no-pay, enter the fixed amount to subtract from net pay. These entries do not change earning bases.</p>`,
+    <p class="muted">${groMarket ? 'Four paid days per month. Record owner-approved extra leave as no-pay. A full no-pay day deducts basic salary divided by 30.' :
+      'Paid leave retains monthly basic pay. For unpaid leave or no-pay, enter the fixed deduction.'}</p>`,
     async data => {
       const kind = data.get('leaveKind'), reason = String(data.get('reason') ?? '').trim();
       if (!reason) throw Error('Enter a reason for the decision.');
-      const entry = kind === 'remove' ? null : { kind,reason,amount:kind === 'paid' ? 0 : number(data,'leaveAmount',0,1e9,100) };
+      const entry = kind === 'remove' ? null : { kind,reason,
+        amount:groMarket || kind === 'paid' ? 0 : number(data,'leaveAmount',0,1e9,100),
+        ...(groMarket ? { days:Number(data.get('leaveDays')) } : {}) };
       await setDraft(updateLeave(active,workspace.selected,id,date,entry));
       attendanceDate = date;
       tell(entry ? 'Leave decision saved.' : 'Leave entry removed.');
     }, 'Save leave decision', { icon:'calendar', tone:'violet' });
-  modal.querySelector('[name=leaveAmount]').disabled = !previous || previous.kind === 'paid';
+  if (!groMarket) modal.querySelector('[name=leaveAmount]').disabled = !previous || previous.kind === 'paid';
 }
 
 function adjustmentDialog(id) {
@@ -1193,10 +1222,10 @@ function adjustmentDialog(id) {
   dialog('Add payroll adjustment', `<p class="muted">${esc(person.name)} · Job ID ${esc(id)}</p>
     ${select('Category','adjustmentKind',Object.entries(ADJUSTMENT_TYPES),'allowance')}
     ${numField('Amount · LKR','adjustmentAmount','',.01,10000000,.01)}
-    <fieldset id="adjustment-bases"><legend>Earnings bases</legend>
+    ${active.policy.groMarket ? '' : `<fieldset id="adjustment-bases"><legend>Earnings bases</legend>
     ${check('adjustmentOT','Include in the overtime rate basis')}
     ${check('adjustmentEPF','Include in EPF when eligible allowances are used')}
-    ${check('adjustmentETF','Include in the ETF basis')}</fieldset>
+    ${check('adjustmentETF','Include in the ETF basis')}</fieldset>`}
     <label class="field"><span>Reason</span><textarea name="reason" rows="2" maxlength="500" required></textarea></label>
     <p class="muted">Additions increase gross pay. Advances and deductions reduce net pay only. Choose the applicable earnings bases before saving.</p>`, async data => {
     const kind = data.get('adjustmentKind');
@@ -1259,13 +1288,21 @@ function csvCell(value) {
 function exportPayroll(single) {
   const active = draft();
   const people = single ? [personById(selectedId)] : result().people;
+  const premiums = (active.snapshot?.policy || active.policy).groMarket;
   const rows = [['Month','Status','Employee Job ID','Employee Name','Currency','Regular Minutes','OT Minutes','Double OT Minutes',
     'Basic','Allowances','OT Pay','Double OT Pay','Gross','Employee EPF','Net Before Tax','Employer EPF','Employer ETF','Employer Cost',
     'OT Salary Basis','EPF Earnings Basis','ETF Earnings Basis','Attendance Exceptions']];
+  if (premiums) rows[0].push('Saturday Additional OT Minutes','Saturday Additional OT Pay','Poya Days','Poya Day Additional Pay',
+    'Leave Allowance','Sales Allowance','No-pay Leave Deduction');
   for (const p of people) {
     const amounts = ['basic','allowance','overtime','doubleOvertime','gross','employeeEPF','net','employerEPF','employerETF','cost','otBasis','epfBase','etfBase'];
     rows.push([workspace.selected, active.snapshot ? 'Approved' : 'Draft',p.id,p.name,'LKR',p.counts.regular,p.counts.ot,p.counts.double,
       ...amounts.map(k => p.pay ? (p.pay[k] / 100).toFixed(2) : ''), p.days.filter(day => day.exception).length]);
+    if (premiums) {
+      const amount = key => p.pay ? ((p.pay[key] ?? 0) / 100).toFixed(2) : '';
+      rows.at(-1).push(p.pay?.saturdayMinutes ?? '',amount('saturdayOvertime'),p.pay?.poyaDays ?? '',amount('poyaPay'),
+        amount('leaveAllowance'),amount('salesAllowance'),amount('leaveDeduction'));
+    }
   }
   download(`pixelcraft-${single ? 'employee' : 'payroll'}-${workspace.selected}.csv`, rows.map(row => row.map(csvCell).join(',')).join('\r\n'));
 }
@@ -1593,10 +1630,12 @@ document.addEventListener('change', async event => {
     }
     if (target.id === 'backup-input') await previewBackup(target);
     if (target.name === 'leaveKind') {
-      modal.querySelector('[name=leaveAmount]').disabled = !['unpaid','nopay'].includes(target.value);
+      const amount = modal.querySelector('[name=leaveAmount]');
+      if (amount) amount.disabled = !['unpaid','nopay'].includes(target.value);
     }
     if (target.name === 'adjustmentKind') {
       const group = modal.querySelector('#adjustment-bases');
+      if (!group) return;
       group.disabled = group.hidden = ['advance','deduction'].includes(target.value);
       const epf = group.querySelector('[name=adjustmentEPF]');
       epf.disabled = target.value === 'bonus';

@@ -2,13 +2,44 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initialWorkspace } from '../demo.mjs';
 import { HEADER, addManualPunch, voidManualPunch, approve, calculate, planAttendanceImport, applyAttendanceImport, parseAttendance,
-  updateLeave, addAdjustment, voidAdjustment, payrollRegister } from '../payroll.mjs';
+  updateLeave, addAdjustment, voidAdjustment, payrollRegister, makeDraft, DEFAULT_POLICY } from '../payroll.mjs';
 import { createBackup, planBackupRestore, readBackup, statementZip } from '../storage.mjs';
 
 const month = '2026-11';
 const now = new Date('2026-12-07T00:00:00Z');
 const decode = (source, key = 'demo') => readBackup(JSON.stringify(createBackup(source,key,now)),key);
 const plain = value => JSON.parse(JSON.stringify(value));
+
+test('GRO Market import applies the Saturday threshold, Poya pay, leave and basic-only contributions', () => {
+  const month = '2026-10';
+  const shifts = [['03','13:00'],['10','12:59'],['17','20:00'],['25','17:00'],['26','20:30']];
+  const csv = [HEADER,...shifts.flatMap(([date,end]) => [
+    `Sample,001,001,${month}-${date},08:00:00,IN,1,0,0,0,1`,
+    `Sample,001,001,${month}-${date},${end}:00,OUT,1,0,0,0,2`,
+  ])].join('\n');
+  const batch = parseAttendance(csv).months.get(month);
+  const policy = { ...DEFAULT_POLICY, groMarket:true, holidays:['2026-10-03','2026-10-10','2026-10-25'] };
+  let draft = makeDraft(batch,policy);
+  const roster = { '001':{ basic:3000000, allowance:0, shift:{} } };
+  for (const date of ['05','06','07','08','09']) {
+    draft = updateLeave(draft,month,'001',`${month}-${date}`,{
+      kind:date === '09' ? 'nopay' : 'paid', days:1, amount:0, reason:'Owner approved',
+    });
+  }
+  draft = addAdjustment(draft,'001',{ kind:'salesAllowance', amount:100000, reason:'Owner approved', ot:false, epf:false, etf:false });
+  const [person] = calculate(draft,roster).people;
+  assert.deepEqual(person.days.filter(day => day.interval).map(day => day.counts),
+    [{regular:240,ot:0,double:0},{regular:239,ot:0,double:0},{regular:240,ot:180,double:240},
+      {regular:480,ot:0,double:0},{regular:480,ot:180,double:30}]);
+  assert.equal(person.pay.saturdayMinutes,360);
+  assert.equal(person.pay.saturdayOvertime,112500);
+  assert.equal(person.pay.poyaPay,200000);
+  assert.equal(person.pay.leaveDeduction,100000);
+  assert.equal(person.paidLeave,4);
+  assert.equal(person.pay.salesAllowance,100000);
+  assert.equal(person.pay.epfBase,3000000);
+  assert.equal(person.pay.etfBase,3000000);
+});
 
 function readyWorkspace() {
   const demo = initialWorkspace('demo');

@@ -88,6 +88,7 @@ function shiftValid(value, partial = false) {
 
 function policyValid(p) {
   return object(p) && shiftValid(p.shift) && list(p.holidays,validDate) && typeof p.infer === 'boolean' &&
+    (p.groMarket == null || typeof p.groMarket === 'boolean') &&
     integer(p.divisor,1,366) && integer(p.standard,1,1440) &&
     integer(p.ot,100,1000) && integer(p.double,p.ot,1000) &&
     integer(p.arrival,0,240) && integer(p.early,0,480) && integer(p.extension,0,480) && integer(p.max,1,1440) &&
