@@ -293,6 +293,8 @@ function workspaceSettings() {
       <div class="panel-body settings-brand">${brand?.logo ? '<canvas class="brand-canvas" aria-hidden="true"></canvas>' : ''}
       <div><strong>${esc(brand?.name || 'PixelCraft Payroll')}</strong><div class="muted company-contact">${companyContact(brand)}</div></div></div>
       <div class="panel-foot">${btn('Edit company details','edit-branding')}</div></section>
+    ${sharedMode || sampleOnly || key !== 'live' ? '' : `<section class="panel workflow-surface"><div class="panel-head">${sectionTitle('Employee Portal','Publish a payroll month and issue Register Numbers.','employees','indigo')}</div>
+      <div class="panel-foot"><a class="button secondary" href="./employee.html?owner=1">Manage employee access</a></div></section>`}
     <section class="panel workflow-surface"><div class="panel-head">${sectionTitle('Workspace backup','Save or restore a versioned local copy.','shield','indigo')}</div>
       <div class="panel-body"><p class="muted">Backup files contain private attendance and payroll data. Keep them somewhere secure.</p></div>
       <div class="panel-foot heading-actions">${btn(dashIcon('download') + (sampleOnly ? 'Download sample backup' : 'Export backup'),'backup-export','primary')}
