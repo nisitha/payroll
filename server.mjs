@@ -8,6 +8,11 @@ const assets = new Map([
   ['/payroll.mjs', ['payroll.mjs', 'text/javascript; charset=utf-8']],
   ['/storage.mjs', ['storage.mjs', 'text/javascript; charset=utf-8']],
   ['/demo.mjs', ['demo.mjs', 'text/javascript; charset=utf-8']],
+  ['/employee.html', ['employee.html', 'text/html; charset=utf-8']],
+  ['/employee.mjs', ['employee.mjs', 'text/javascript; charset=utf-8']],
+  ['/portal-data.mjs', ['portal-data.mjs', 'text/javascript; charset=utf-8']],
+  ['/portal-config.mjs', ['portal-config.mjs', 'text/javascript; charset=utf-8']],
+  ['/portal.css', ['portal.css', 'text/css; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/pixelcraft.css', ['pixelcraft.css', 'text/css; charset=utf-8']],
   ['/pixelcraft-inter.woff2', ['pixelcraft-inter.woff2', 'font/woff2']],
@@ -29,7 +34,8 @@ export function createAppServer(shared = null, publicOrigin = null, { pilot = fa
   const server = http.createServer(async (req, res) => {
   const route = String(req.url || '/').split('?')[0];
   const sharedPage = ['/platform','/shared','/shared/payroll','/signup','/signup/company'].includes(route);
-  res.setHeader('Content-Security-Policy', `default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src ${sharedPage ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
+  const connect = route === '/employee.html' && !pilot ? 'https://vzzhkhwndgwzmxsgbqds.supabase.co' : sharedPage ? "'self'" : "'none'";
+  res.setHeader('Content-Security-Policy', `default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src ${connect}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Referrer-Policy','no-referrer');
@@ -42,7 +48,7 @@ export function createAppServer(shared = null, publicOrigin = null, { pilot = fa
       if (route === '/') return res.writeHead(302,{ Location:'/shared' }).end();
       if (route === '/sample') return res.writeHead(302,{ Location:'https://pixelcraftlk.com/payroll/demo/' }).end();
     }
-    if (route === '/platform') return res.writeHead(404).end();
+    if (route === '/platform' || route === '/employee.html') return res.writeHead(404).end();
   }
   if (route.startsWith('/api/') || route.startsWith('/auth/google/')) {
     if (shared) return shared.handle(req,res,publicOrigin || 'http://127.0.0.1:' + server.address().port);

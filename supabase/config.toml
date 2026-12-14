@@ -1,0 +1,4 @@
+project_id = "gro-market-payroll"
+
+[functions.register-payroll-employee]
+verify_jwt = false

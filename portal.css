@@ -1,0 +1,32 @@
+.employee-portal { background:#f3f6f2; color:#172a24; }
+.portal-header { padding:18px max(20px,calc((100% - 960px) / 2)); background:#153d30; }
+.portal-header a { color:white; font-size:20px; font-weight:750; text-decoration:none; white-space:nowrap; }
+.portal-header span { color:#a8ddbd; }
+.employee-portal main { padding:24px 16px 56px; max-width:992px; margin:auto; }
+.portal-card { background:white; border:1px solid #dce7df; border-radius:14px; padding:20px; margin-bottom:14px; }
+.portal-card :is(h1,h2,h3,p) { margin:0 0 12px; }
+.portal-login { max-width:450px; margin:18px auto; }
+.portal-login label { display:block; font-weight:650; margin:12px 0; }
+.portal-login input { width:100%; }
+.portal-login .button { margin-top:8px; }
+.portal-actions { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+.portal-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin-bottom:12px; }
+.portal-grid .portal-card { margin:0; }
+.portal-grid strong { display:block; font-size:24px; margin-top:3px; }
+.portal-lines { margin:0; }
+.portal-lines div { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid #edf1ee; }
+.portal-lines dd { text-align:right; font-weight:650; margin:0; }
+.portal-days { display:grid; gap:8px; }
+.portal-days details { border:1px solid #dce7df; border-radius:9px; padding:10px 12px; }
+.portal-days summary { cursor:pointer; font-weight:700; }
+.portal-days small { color:#486358; }
+.portal-owner-table { overflow-x:auto; }
+.portal-owner-table table { min-width:440px; }
+.portal-owner-table code { overflow-wrap:anywhere; white-space:normal; }
+#portal-status { max-width:960px; margin:0 auto 24px; padding:0 16px; }
+#portal-status[data-error] { color:#992c3b; }
+@media print {
+  .employee-portal :is(.portal-header,.portal-actions,#portal-status,.portal-days) { display:none!important; }
+  .employee-portal main { padding:0; }
+  .portal-card { break-inside:avoid; }
+}
