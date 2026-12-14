@@ -98,9 +98,9 @@
   }
   .pixelcraft-payroll :is(.attendance-switch,.attendance-grid th,.attendance-grid th.calendar-weekend,
      .attendance-grid .calendar-pad,th) {background:var(--pc-field);border-color:var(--pc-line)}
-  .pixelcraft-payroll .calendar-date,.pixelcraft-payroll .calendar-date.is-upcoming{background:var(--pc-surface);color:var(--pc-text)}
-  .pixelcraft-payroll .calendar-date:is(:hover,:focus-visible){background:#253127}
-  .pixelcraft-payroll .calendar-date[aria-pressed="true"]{background:#223025;box-shadow:inset 0 0 0 2px var(--pc-lime)}
+  .pixelcraft-payroll .calendar-date{background:color-mix(in srgb,var(--pc-surface) 75%,var(--calendar-cell,var(--calendar-soft)));color:var(--pc-text)}
+  .pixelcraft-payroll .calendar-date:is(:hover,:focus-visible){background:color-mix(in srgb,var(--pc-surface) 64%,var(--calendar-cell,var(--calendar-soft)))}
+  .pixelcraft-payroll .calendar-date[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--pc-lime)}
   .pixelcraft-payroll .calendar-date[aria-current="date"] .calendar-number,
   .pixelcraft-payroll .attendance-switch .button[aria-pressed="true"]{background:var(--pc-lime);color:var(--pc-night)}
   .pixelcraft-payroll :is(.policy-group,.payslip-net) .surface-icon{background:#263322;color:#c9ef70}
