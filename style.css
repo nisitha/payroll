@@ -714,7 +714,8 @@ legend { font-weight: 650; font-size: 13px; padding: 0 4px; }
   .page-hero-art { display: none; }
   .page-hero-copy, .page-hero h1, .page-hero p { max-width: none; }
   .payslip-net { background: white; }
-  #app:has(main > .print-payslip) main > :not(.print-payslip), #app:has(.print-batch) main > :not(.print-batch) { display: none !important; }
+  #app main:has(> .print-batch) > :not(.print-batch),
+  #app main:has(> .print-payslip):not(:has(> .print-batch)) > :not(.print-payslip) { display: none !important; }
   .print-batch { display:block; page:var(--payslip-page,payslip-a5); }
   .print-batch > .print-payslip + .print-payslip { break-before:page; }
   .print-payslip {
