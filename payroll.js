@@ -16,6 +16,8 @@ export function effectivePolicy(policy, rulesConfirmed = false) {
       JSON.stringify(policy[key]) === JSON.stringify(oldValue));
   return {
     ...policy,
+    ...(policy.groMarket ? { divisor:30, standard:480, ot:150, double:200,
+      otBasis:'basic', epfBasis:'basic', etfBasis:'basic' } : {}),
     repeatStart: policy.repeatStart ?? currentRepeatStart,
     ...(untouchedLegacy ? { infer: DEFAULT_POLICY.infer, arrival: DEFAULT_POLICY.arrival } : {}),
   };
@@ -154,10 +156,11 @@ function automatic(punches, shift, policy) {
   if (start >= end || Math.floor((end - start) / 60) <= shift.break || end - start > policy.max * 60) {
     return incomplete('Punch span is outside the allowed duration');
   }
-  if (!nearStart || end < plannedEnd - policy.early * 60 || end > plannedEnd + policy.extension * 60) {
+  const explicit = first.direction === 'IN' && last.direction === 'OUT';
+  if (policy.groMarket ? !explicit && !nearStart :
+    !nearStart || end < plannedEnd - policy.early * 60 || end > plannedEnd + policy.extension * 60) {
     return incomplete('Punches are outside the shift window');
   }
-  const explicit = first.direction === 'IN' && last.direction === 'OUT';
   if (!explicit && !policy.infer) return incomplete('Direction is unknown');
   return { ignoredRepeats, interval: { start, end, break: shift.break,
     source: explicit ? 'Explicit IN/OUT' : 'Two-punch inference' } };
@@ -177,6 +180,11 @@ export function manualInterval({ start, end, next, pause, reason }, month, date)
 
 function classify(day, interval, shift, policy) {
   const weekday = new Date(day.date).getUTCDay();
+  if (policy.groMarket) {
+    const standard = weekday === 6 ? 240 : 480;
+    const excess = Math.max(0, day.worked - standard);
+    return { regular:Math.min(day.worked,standard), ot:Math.min(excess,180), double:Math.max(0,excess - 180) };
+  }
   const holiday = policy.holidays.includes(day.date);
   const rest = !shift.days.includes(weekday);
   const mode = holiday ? policy.holiday : rest ? policy.rest : 'standard';
@@ -195,14 +203,16 @@ function classify(day, interval, shift, policy) {
 }
 
 export const ADJUSTMENT_TYPES = {
-  allowance:'Extra allowance', bonus:'Bonus', earnings:'Other earnings', advance:'Advance recovery', deduction:'Other deduction',
+  allowance:'Extra allowance', leaveAllowance:'Leave Allowance', salesAllowance:'Sales Allowance',
+  bonus:'Bonus', earnings:'Other earnings', advance:'Advance recovery', deduction:'Other deduction',
 };
 export const LEAVE_TYPES = { paid:'Paid leave', unpaid:'Unpaid leave', nopay:'No-pay' };
-const incomeType = type => ['allowance','bonus','earnings'].includes(type);
+const incomeType = type => ['allowance','leaveAllowance','salesAllowance','bonus','earnings'].includes(type);
 const ledgerAmount = amount => Number.isSafeInteger(amount) && amount >= 0 && amount <= 1e9;
 const reasonValid = reason => typeof reason === 'string' && reason.trim().length > 0 && reason.length <= 500;
 const isoStamp = stamp => typeof stamp === 'string' && stamp.length <= 40 && !Number.isNaN(Date.parse(stamp));
 export const leaveValid = entry => entry && Object.hasOwn(LEAVE_TYPES,entry.kind) && ledgerAmount(entry.amount) &&
+  (entry.days == null || [0.5,1].includes(entry.days)) &&
   (entry.kind !== 'paid' || entry.amount === 0) && reasonValid(entry.reason);
 export const adjustmentValid = entry => entry && Object.hasOwn(ADJUSTMENT_TYPES,entry.kind) && ledgerAmount(entry.amount) &&
   entry.amount > 0 && reasonValid(entry.reason) && ['ot','epf','etf'].every(key => typeof entry[key] === 'boolean') &&
@@ -246,7 +256,7 @@ export function voidAdjustment(draft,id,index,reason,now = new Date().toISOStrin
     i === index ? { ...entry, voidReason:reason, voidedAt:now } : entry) } };
 }
 
-function earnings(person, counts, policy, adjustments, leaveDeduction) {
+function earnings(person, counts, policy, adjustments, leaveDeduction, saturdayMinutes, poyaDays) {
   const { basic, allowance } = person;
   const fixed = basic + allowance;
   const enabled = adjustments.filter(entry => !entry.voidReason);
@@ -254,21 +264,25 @@ function earnings(person, counts, policy, adjustments, leaveDeduction) {
   const additionalEarnings = sum(entry => incomeType(entry.kind));
   const advances = sum(entry => entry.kind === 'advance');
   const otherDeductions = sum(entry => entry.kind === 'deduction');
-  const otBasis = (policy.otBasis === 'fixed' ? fixed : basic) + sum(entry => entry.ot);
+  const otBasis = policy.groMarket ? basic : (policy.otBasis === 'fixed' ? fixed : basic) + sum(entry => entry.ot);
   const hourlyDenominator = BigInt(policy.divisor * policy.standard * 100);
   const round = (num, den) => Number((num + den / 2n) / den);
   const overtime = round(BigInt(otBasis) * BigInt(counts.ot) * BigInt(policy.ot), hourlyDenominator);
   const doubleOvertime = round(BigInt(otBasis) * BigInt(counts.double) * BigInt(policy.double), hourlyDenominator);
   const legacyGross = fixed + overtime + doubleOvertime;
-  const gross = legacyGross + additionalEarnings;
+  const saturdayOvertime = round(BigInt(otBasis) * BigInt(saturdayMinutes) * BigInt(policy.ot), hourlyDenominator);
+  const poyaPay = round(BigInt(basic) * BigInt(poyaDays),30n);
+  const gross = legacyGross + additionalEarnings + saturdayOvertime + poyaPay;
   const bases = { basic, fixed, gross:legacyGross };
   const epfBase = basic + (policy.epfBasis === 'basic' ? 0 : (person.epfAllowance ?? 0) + sum(entry => entry.epf));
-  const etfBase = bases[policy.etfBasis] + sum(entry => entry.etf);
+  const etfBase = policy.groMarket ? basic : bases[policy.etfBasis] + sum(entry => entry.etf);
   const contribution = (base, bp) => round(BigInt(base) * BigInt(bp), 10000n);
   const employeeEPF = contribution(epfBase, policy.epfEmployee);
   const employerEPF = contribution(epfBase, policy.epfEmployer);
   const employerETF = contribution(etfBase, policy.etfEmployer);
   return { basic, allowance, otBasis, epfBase, etfBase, overtime, doubleOvertime, gross, additionalEarnings,
+    ...(policy.groMarket ? { saturdayOvertime, saturdayMinutes, poyaPay, poyaDays,
+      leaveAllowance:sum(entry => entry.kind === 'leaveAllowance'), salesAllowance:sum(entry => entry.kind === 'salesAllowance') } : {}),
     advances, otherDeductions, leaveDeduction, employeeEPF, employerEPF, employerETF,
     net: gross - employeeEPF - leaveDeduction - advances - otherDeductions, cost: gross + employerEPF + employerETF };
 }
@@ -304,6 +318,7 @@ export function calculate(draft, roster) {
   for (const entry of byID.values()) {
     const person = Object.hasOwn(roster, entry.id) ? roster[entry.id] : null;
     const shift = effectiveShift(person, policy);
+    if (policy.groMarket) shift.break = 60;
     const deviceNames = batch.names && Object.hasOwn(batch.names,entry.id) ? batch.names[entry.id] : [];
     const names = [...new Set([...entry.names,...deviceNames])].sort();
     const resolution = Object.hasOwn(identity, entry.id) ? identity[entry.id] : null;
@@ -323,7 +338,7 @@ export function calculate(draft, roster) {
       const leave = leaveForPerson[date];
       const recheck = Object.hasOwn(draft.reviewRecheck || {},entry.id) && draft.reviewRecheck[entry.id].includes(date);
       const outcome = recheck ? { exception:'Punch evidence changed. Review saved attendance again.' } :
-        leave ? { exception: !review?.skip && (live.length || review) ?
+        leave && !(policy.groMarket && leave.days === 0.5) ? { exception: !review?.skip && (live.length || review) ?
           'Leave conflicts with attendance. Review the punches or remove the leave entry.' : '' } :
         review ? { interval: review.skip ? null : review } : live.length ? automatic(punches, shift, policy) : {};
       if (!review && outcome.interval && manualTimes.size) {
@@ -341,19 +356,36 @@ export function calculate(draft, roster) {
       }
     }
     const counts = { regular: 0, ot: 0, double: 0 };
+    let saturdayMinutes = 0;
+    let poyaDays = 0;
     for (const day of days) {
       if (!day.interval || day.exception || identityPending) continue;
       day.worked = Math.floor((day.interval.end - day.interval.start) / 60) - day.interval.break;
       day.counts = classify(day, day.interval, shift, policy);
       for (const key of Object.keys(counts)) counts[key] += day.counts[key];
+      if (policy.groMarket) {
+        const saturday = new Date(day.date).getUTCDay() === 6;
+        if (day.worked >= (saturday ? 240 : 480)) {
+          if (saturday) saturdayMinutes += 180;
+          if (policy.holidays.includes(day.date)) poyaDays++;
+        }
+      }
     }
     const epfAllowancePending = !!person && policy.epfBasis !== 'basic' && person.allowance > 0 && person.epfAllowance == null;
-    const leaveDeduction = days.reduce((sum,day) => sum + (day.leave && !day.exception ? day.leave.amount : 0),0);
-    const pay = person && !identityPending ? earnings(person,counts,policy,adjustments,leaveDeduction) : null;
-    const paymentException = pay && pay.net < 0 ? 'Deductions exceed available pay.' : '';
+    const validLeave = days.filter(day => day.leave && !day.exception).map(day => day.leave);
+    const paidLeave = validLeave.reduce((total,leave) => total + (leave.kind === 'paid' ? leave.days ?? 1 : 0),0);
+    const leaveDeduction = validLeave.reduce((sum,leave) => sum + (policy.groMarket && person && leave.kind === 'nopay'
+      ? Math.round(person.basic * (leave.days ?? 1) / 30) : leave.amount),0);
+    const pay = person && !identityPending ? earnings(person,counts,policy,adjustments,leaveDeduction,saturdayMinutes,poyaDays) : null;
+    let paymentException = pay && pay.net < 0 ? 'Deductions exceed available pay.' : '';
+    if (policy.groMarket && paidLeave > 4) {
+      paymentException = 'Paid leave exceeds 4 days. Record approved extra leave as no-pay.';
+    } else if (policy.groMarket && paidLeave < 4 && validLeave.some(leave => leave.kind === 'nopay')) {
+      paymentException = 'Use the 4 paid leave days before recording no-pay leave.';
+    }
     people.push({ id: entry.id, name: identityPending ? 'Identity needs review' : resolution?.name || names[0], names, identityPending,
       identityResolution: resolution, shift, person, counts, days, epfAllowancePending,
-      adjustments, paymentException, pay });
+      adjustments, paymentException, pay, ...(policy.groMarket ? { paidLeave } : {}) });
   }
   const unresolved = issues.filter(issue => !issue.resolution).length + people.reduce((total, person) =>
     total + Number(person.identityPending) + Number(!!person.paymentException) + person.days.filter(day => day.exception).length, 0);
