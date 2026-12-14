@@ -224,7 +224,8 @@ test('adjustment categories honor explicit bases, void history and approval limi
   const source = initialWorkspace('demo').months[month];
   const original = calculate(source,source.roster).people[0].pay;
   const input = (kind,amount,flags = {}) => ({ kind, amount, reason:'Synthetic owner decision', ot:false, epf:false, etf:false, ...flags });
-  const allowance = addAdjustment(source,'001',input('allowance',500000,{ ot:true,epf:true }),now.toISOString());
+  const allowance = addAdjustment(source,'001',input('allowance',500000,{ reason:undefined,ot:true,epf:true }),now.toISOString());
+  assert.equal(allowance.adjustments['001'][0].reason,'');
   const bonus = addAdjustment(allowance,'001',input('bonus',100000,{ etf:true }),now.toISOString());
   const recovery = addAdjustment(bonus,'001',input('advance',100000),now.toISOString());
   const withAdjustments = calculate(recovery,recovery.roster).people[0].pay;

@@ -234,7 +234,8 @@ export const leaveValid = entry => entry && Object.hasOwn(LEAVE_TYPES,entry.kind
   (entry.days == null || [0.5,1].includes(entry.days)) &&
   (entry.kind !== 'paid' || entry.amount === 0) && reasonValid(entry.reason);
 export const adjustmentValid = entry => entry && Object.hasOwn(ADJUSTMENT_TYPES,entry.kind) && ledgerAmount(entry.amount) &&
-  entry.amount > 0 && reasonValid(entry.reason) && ['ot','epf','etf'].every(key => typeof entry[key] === 'boolean') &&
+  entry.amount > 0 && typeof entry.reason === 'string' && entry.reason.length <= 500 &&
+  ['ot','epf','etf'].every(key => typeof entry[key] === 'boolean') &&
   (incomeType(entry.kind) || !entry.ot && !entry.epf && !entry.etf) && (entry.kind !== 'bonus' || !entry.epf) &&
   isoStamp(entry.recordedAt) && (entry.voidReason == null && entry.voidedAt == null ||
     reasonValid(entry.voidReason) && isoStamp(entry.voidedAt));
@@ -259,8 +260,8 @@ export function updateLeave(draft,month,id,date,entry) {
 
 export function addAdjustment(draft,id,input,now = new Date().toISOString()) {
   assertDraftEmployee(draft,id);
-  const entry = { ...input, recordedAt:now };
-  if (!adjustmentValid(entry)) throw Error('Enter a positive amount, reason and permitted earnings bases.');
+  const entry = { ...input, reason:input.reason ?? '', recordedAt:now };
+  if (!adjustmentValid(entry)) throw Error('Enter a positive amount and permitted earnings bases. An optional reason can be up to 500 characters.');
   const byId = draft.adjustments || {};
   const previous = Object.hasOwn(byId,id) ? byId[id] : [];
   return { ...draft, adjustments:{ ...byId,[id]:[...previous,entry] } };

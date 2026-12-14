@@ -804,7 +804,7 @@ function calendarGrid(person, month, model, active) {
       if (!cell) return '<td class="calendar-pad"></td>';
       const label = attendanceStates[cell.state];
       const pressed = cell === selected;
-      return `<td><button type="button" class="calendar-date is-${cell.state}" data-action="attendance-date" data-date="${cell.date}" data-state="${cell.state}"
+      return `<td><button type="button" class="calendar-date is-${cell.state}${cell.poya ? ' is-poya-date' : ''}" data-action="attendance-date" data-date="${cell.date}" data-state="${cell.state}"
         aria-label="${attendanceDateFormat.format(new Date(cell.date + 'T00:00:00Z'))}, ${cell.poya ? 'Poya, ' : ''}${label.label}" aria-controls="attendance-day-panel"
         aria-pressed="${pressed}" tabindex="${pressed ? 0 : -1}"${cell.today ? ' aria-current="date"' : ''}>
         <span class="calendar-number">${cell.day}</span><span class="calendar-tag"><span class="calendar-mark" aria-hidden="true">${cell.poya ? 'P' : label.mark}</span><span class="calendar-tag-text">${cell.poya ? 'Poya' : label.short}</span></span></button></td>`;
@@ -964,7 +964,8 @@ function adjustmentsSection(person,active) {
       const bases = [item.ot && 'OT',item.epf && 'EPF',item.etf && 'ETF'].filter(Boolean).join(', ');
       return `<li><div><div class="inline"><strong>${ADJUSTMENT_TYPES[item.kind]} · LKR ${money(item.amount)}</strong>
         ${item.voidReason ? pill('Voided','violet') : ''}</div>
-        <small>${esc(item.reason)}${bases ? ' · Earning bases: ' + bases : ''}</small>${item.voidReason ? `<small>Void reason: ${esc(item.voidReason)}</small>` : ''}</div>
+        ${item.reason || bases ? `<small>${esc(item.reason)}${bases ? (item.reason ? ' · ' : '') + 'Earning bases: ' + bases : ''}</small>` : ''}
+        ${item.voidReason ? `<small>Void reason: ${esc(item.voidReason)}</small>` : ''}</div>
         ${active.snapshot || item.voidReason ? '' : btn('Void','void-adjustment','secondary',`${rawId(person.id)} data-index="${index}"`)}</li>`;
     }).join('')}</ul>` : '<p class="panel-body muted">No adjustments recorded.</p>'}</section>`;
 }
@@ -1257,8 +1258,8 @@ function adjustmentDialog(id) {
     ${check('adjustmentOT','Include in the overtime rate basis')}
     ${check('adjustmentEPF','Include in EPF when eligible allowances are used')}
     ${check('adjustmentETF','Include in the ETF basis')}</fieldset>`}
-    <label class="field"><span>Reason</span><textarea name="reason" rows="2" maxlength="500" required></textarea></label>
-    <p class="muted">Additions increase gross pay. Advances and deductions reduce net pay only. Choose the applicable earnings bases before saving.</p>`, async data => {
+    <label class="field"><span>Reason (optional)</span><textarea name="reason" rows="2" maxlength="500"></textarea></label>
+    <p class="muted">Additions increase gross pay. Advances and deductions reduce net pay only.</p>`, async data => {
     const kind = data.get('adjustmentKind');
     await setDraft(addAdjustment(active,id,{ kind,amount:number(data,'adjustmentAmount',1,1e9,100),
       reason:String(data.get('reason') ?? '').trim(), ot:data.has('adjustmentOT'), epf:data.has('adjustmentEPF'), etf:data.has('adjustmentETF') }));

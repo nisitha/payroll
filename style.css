@@ -488,11 +488,11 @@ legend { font-weight: 650; font-size: 13px; padding: 0 4px; }
 .calendar-date {
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px;
   min-height: 48px; width: 100%; text-align: left; padding: 3px 1px; border: 0; color: #292643;
-  background: white; transition: background .15s, box-shadow .15s; position: relative;
+  background: var(--calendar-cell, var(--calendar-soft)); transition: background .15s, box-shadow .15s; position: relative;
 }
-.calendar-date.is-upcoming { background: #fbfbfe; }
-.calendar-date:is(:hover, :focus-visible) { background: #f7f4ff; }
-.calendar-date[aria-pressed="true"] { background: #f5f0ff; box-shadow: inset 0 0 0 2px #8061dc; }
+.calendar-date.is-poya-date { --calendar-cell:#f0e4fb; }
+.calendar-date:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--calendar-cell, var(--calendar-soft)) 72%, var(--calendar-line)); }
+.calendar-date[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #8061dc; }
 .calendar-date:focus-visible { outline-offset: -3px; outline-width: 2px; }
 .calendar-number {
   display: grid; place-items: center; width: 18px; height: 18px; font-weight: 700; font-size: 12px; line-height: 1;
