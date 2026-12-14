@@ -69,7 +69,8 @@ function readyWorkspace() {
 test('a versioned backup round-trips draft records, settings and approved amounts without using its revision', () => {
   const source = readyWorkspace();
   source.revision = 19;
-  source.branding = { name:'Synthetic Company', logo:'' };
+  source.branding = { name:'Synthetic Company', logo:'', address:'10 Sample Road',
+    email:'payroll@example.test', phones:'+94 11 000 0000, +94 77 000 0000', registration:'SAMPLE-123' };
   const backup = decode(source,'live');
   assert.equal(backup.version,1);
   assert.equal(Object.hasOwn(backup.data,'revision'),false);

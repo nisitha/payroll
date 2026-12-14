@@ -2,7 +2,7 @@ import { calculate, coverage, planAttendanceImport, applyAttendanceImport, appro
   validDate, effectiveShift, effectivePolicy, requiresEPFBasisReview, legacyApprovedEPF, DEFAULT_POLICY,
   addManualPunchTimes, voidManualPunch, updateLeave, addAdjustment, voidAdjustment, LEAVE_TYPES, ADJUSTMENT_TYPES, payrollRegister } from './payroll.mjs';
 import { openStore, loadWorkspace, saveWorkspace, createBackup, readBackup, planBackupRestore,
-  readPNG, MAX_BACKUP_BYTES, statementZip } from './storage.mjs';
+  readPNG, MAX_BACKUP_BYTES, statementZip, COMPANY_DETAIL_LIMITS } from './storage.mjs';
 import { initialWorkspace, initialSampleWorkspace, SYNTHETIC_CSV } from './demo.mjs';
 
 const app = document.querySelector('#app');
@@ -239,6 +239,13 @@ function statementBrand(active) {
   return active.snapshot ? active.snapshot.payslipBranding : workspace.branding;
 }
 
+const companyFields = { address:'Address', email:'Email', phones:'Phone numbers', registration:'Registration number' };
+function companyContact(brand) {
+  if (!brand) return '';
+  return Object.keys(companyFields).filter(key => brand[key]).map(key =>
+    `<p>${key === 'registration' ? 'Reg. ' : ''}${esc(brand[key])}</p>`).join('');
+}
+
 function logoBitmap(url) {
   return createImageBitmap(new Blob([readPNG(url).bytes], { type:'image/png' }));
 }
@@ -280,12 +287,12 @@ async function sanitizeLogo(file) {
 function workspaceSettings() {
   const brand = workspace.branding;
   return heading('Workspace settings', sampleOnly ? 'Preview payslip branding and download a sample backup.' : key === 'demo' ? 'Back up the demo and customize its sample payslips.' :
-    'Back up this workspace and set the display name for its payslips.') +
+    'Back up this workspace and set the company details shown on payslips.') +
     `<div class="settings-grid">
-    <section class="panel workflow-surface"><div class="panel-head">${sectionTitle('Payslip branding',sampleOnly ? 'An account can add a company name and logo.' : 'Applies to drafts and new approvals.','pay','teal')}</div>
+    <section class="panel workflow-surface"><div class="panel-head">${sectionTitle('Company details and logo','Applies to drafts and new approvals.','pay','teal')}</div>
       <div class="panel-body settings-brand">${brand?.logo ? '<canvas class="brand-canvas" aria-hidden="true"></canvas>' : ''}
-      <div><strong>${esc(brand?.name || 'PixelCraft Payroll')}</strong><p class="muted">${brand?.name ? 'Company display name' : 'Default app identity'}</p></div></div>
-      <div class="panel-foot">${btn('Edit branding','edit-branding')}</div></section>
+      <div><strong>${esc(brand?.name || 'PixelCraft Payroll')}</strong><div class="muted company-contact">${companyContact(brand)}</div></div></div>
+      <div class="panel-foot">${btn('Edit company details','edit-branding')}</div></section>
     <section class="panel workflow-surface"><div class="panel-head">${sectionTitle('Workspace backup','Save or restore a versioned local copy.','shield','indigo')}</div>
       <div class="panel-body"><p class="muted">Backup files contain private attendance and payroll data. Keep them somewhere secure.</p></div>
       <div class="panel-foot heading-actions">${btn(dashIcon('download') + (sampleOnly ? 'Download sample backup' : 'Export backup'),'backup-export','primary')}
@@ -294,18 +301,23 @@ function workspaceSettings() {
 
 function brandingDialog() {
   const brand = workspace.branding;
-  dialog('Payslip branding', `${field('Company display name','companyName',brand?.name || '', 'maxlength="100"')}
+  dialog('Company details and logo', `${field('Company name','companyName',brand?.name || '', 'maxlength="100"')}
+    <label class="field"><span>Address</span><textarea name="address" rows="2" maxlength="${COMPANY_DETAIL_LIMITS.address}">${esc(brand?.address || '')}</textarea></label>
+    <div class="form-grid">${Object.entries(companyFields).filter(([key]) => key !== 'address').map(([key,label]) =>
+      field(label,key,brand?.[key] || '',`maxlength="${COMPANY_DETAIL_LIMITS[key]}"${key === 'email' ? ' type="email"' : ''}${key === 'phones' ? ' type="tel"' : ''}`)).join('')}</div>
     <label class="file-zone"><strong>Optional PNG logo</strong><input name="companyLogo" type="file" accept="image/png,.png"></label>
-    <p class="muted">Use a PNG under 250 KB and up to 1024 × 1024 pixels. Leave the name empty to use the default app identity.</p>
+    <p class="muted">Use a PNG under 250 KB and up to 1024 × 1024 pixels. Separate multiple phone numbers with commas.</p>
     ${brand?.logo ? check('removeLogo','Remove the saved logo') : ''}`, async data => {
     const name = String(data.get('companyName')).trim();
     const file = data.get('companyLogo');
     if (name.length > 100) throw Error('Use a display name of up to 100 characters.');
-    if (!name && file?.size) throw Error('Enter a display name for this logo.');
+    const details = Object.fromEntries(Object.keys(companyFields).map(key => [key,String(data.get(key) ?? '').trim().replace(/\s+/g,' ')]));
+    if (Object.entries(details).some(([key,value]) => value.length > COMPANY_DETAIL_LIMITS[key])) throw Error('Shorten the company details.');
+    if (!name && (file?.size || Object.values(details).some(Boolean))) throw Error('Enter the company name to use these details.');
     const logo = !name || data.has('removeLogo') ? '' : file?.size ? await sanitizeLogo(file) : brand?.logo || '';
-    await commit({ ...workspace, branding: name ? { name, logo } : null });
-    tell('Payslip branding saved.');
-  }, 'Save branding', { icon:'pay', tone:'teal' });
+    await commit({ ...workspace, branding: name ? { name, logo, ...details } : null });
+    tell('Company details saved.');
+  }, 'Save company details', { icon:'pay', tone:'teal' });
 }
 
 function restoreDialog() {
@@ -863,18 +875,15 @@ function payslipStatement(person, month, approved, brand) {
   const net = amount(pay?.net);
   const status = approved ? 'Approved' : 'DRAFT • Not approved';
   const reviewPending = !approved && (person.identityPending || person.days?.some(day => day.exception));
-  const notes = [approved ? 'Approval applies to the payroll record only.' : 'Draft figures are provisional.'];
+  const notes = [];
   if (reviewPending) notes.push('Attendance or identity review is pending.');
   if (!approved && person.epfAllowancePending) notes.push('EPF allowance setup is pending.');
   if (!approved && person.paymentException) notes.push(person.paymentException);
   if (!pay) notes.push('Salary figures are unavailable for this record.');
-  if (brand?.name) notes.push('Generated with PixelCraft Payroll.');
-  const extraDeductions = (pay?.advances || 0) + (pay?.otherDeductions || 0);
-  const compact = person.name.length > 72 || person.id.length > 32 || pay?.additionalEarnings || pay?.leaveDeduction ||
-    pay?.saturdayOvertime || pay?.poyaPay || extraDeductions;
-  return `<article class="print-payslip${compact ? ' print-payslip-long' : ''}" aria-label="Payroll statement">
+  return `<article class="print-payslip" aria-label="Payroll statement">
     <header class="print-statement-header"><div>
-      ${brand?.name ? `<div class="print-brand">${brand.logo ? '<canvas class="brand-canvas" aria-hidden="true"></canvas>' : ''}<p>${esc(brand.name)}</p></div>` :
+      ${brand?.name ? `<div class="print-brand">${brand.logo ? '<canvas class="brand-canvas" aria-hidden="true"></canvas>' : ''}
+        <div><strong>${esc(brand.name)}</strong><div class="print-company-contact">${companyContact(brand)}</div></div></div>` :
         '<p class="print-app-identity">Generated with PixelCraft Payroll</p>'}
       <h1>Payroll Statement</h1>
     </div><p class="print-status ${approved ? '' : 'print-status-draft'}">${status}</p></header>
@@ -895,19 +904,25 @@ function payslipStatement(person, month, approved, brand) {
       <h2>Employee deductions</h2>
       <table>${columns}<tbody>${row('Employee EPF',pay?.employeeEPF)}
       ${pay?.leaveDeduction ? row('Leave and no-pay deductions',pay.leaveDeduction) : ''}
-      ${extraDeductions ? row('Advances and other deductions',extraDeductions) : ''}</tbody></table>
+      ${pay?.advances ? row('Advance recovery',pay.advances) : ''}
+      ${pay?.otherDeductions ? row('Other deductions',pay.otherDeductions) : ''}</tbody></table>
     </section>
     <section class="print-net" aria-label="Net before tax">
       <h2>Net before tax</h2>
       <p class="${net.length > 15 ? 'print-net-wide' : ''}">${Number.isSafeInteger(pay?.net) ? 'LKR ' : ''}${net}</p>
     </section>
+    <div class="print-meta"><section class="print-section" aria-label="Employer contributions">
+      <h2>Employer contributions</h2>
+      <table>${columns}<tbody>${row('Employer EPF',pay?.employerEPF)}${row('Employer ETF',pay?.employerETF)}</tbody></table>
+    </section>
     <section class="print-section print-attendance" aria-label="Attendance summary">
       <h2>Attendance summary</h2>
       <dl><div><dt>Regular hours</dt><dd>${duration(person.counts?.regular)}</dd></div>
       <div><dt>Overtime hours</dt><dd>${duration(person.counts?.ot)}</dd></div>
-      <div><dt>Double OT hours</dt><dd>${duration(person.counts?.double)}</dd></div></dl>
-    </section>
-    <footer class="print-statement-footer">${notes.join(' ')}</footer>
+      <div><dt>Double OT hours</dt><dd>${duration(person.counts?.double)}</dd></div>
+      ${pay?.saturdayMinutes ? `<div><dt>Saturday extra OT</dt><dd>${duration(pay.saturdayMinutes)}</dd></div>` : ''}</dl>
+    </section></div>
+    ${notes.length ? `<footer class="print-statement-footer">${notes.join(' ')}</footer>` : ''}
   </article>`;
 }
 
@@ -1354,19 +1369,33 @@ function exportReport(overtime) {
   download(overtime ? 'pixelcraft-overtime.csv' : 'pixelcraft-payroll-register.csv',rows.map(row => row.map(csvCell).join(',')).join('\r\n'));
 }
 
-function independentStatements(people,month,approved,brand) {
+const payslipSizes = { a5:['A5',148], a4:['A4',210], thermal80:['Thermal 80 mm',80], thermal58:['Thermal 58 mm',58] };
+const paperSizeField = () => select('Paper size','paperSize',Object.entries(payslipSizes).map(([key,[label]]) => [key,label]),'a5');
+const paperSize = data => Object.hasOwn(payslipSizes,data.get('paperSize')) ? data.get('paperSize') : 'a5';
+
+function printPayslipDialog() {
+  const active = draft();
+  dialog('Print / Save PDF', `${paperSizeField()}
+    <p class="muted">Choose Save as PDF or a printer in your browser’s print dialog. For a thermal printer, select the matching roll size in the printer settings.</p>`, data => {
+    printBatch = { month:workspace.selected, approved:!!active.snapshot, brand:statementBrand(active),
+      people:[personById(selectedId)], format:paperSize(data) };
+  }, 'Continue to print', { icon:'pay', tone:'teal' });
+}
+
+function independentStatements(people,month,approved,brand,format) {
   const rules = [...document.styleSheets].flatMap(sheet => Array.from(sheet.cssRules));
-  const pageRule = rules.find(rule => rule.cssText.startsWith('@page employee-payslip'));
+  const pageRules = rules.filter(rule => rule.cssText.startsWith('@page payslip-'));
   const media = rules.find(rule => rule.conditionText === 'print');
-  if (!pageRule || !media) throw Error('The payslip print stylesheet is unavailable.');
-  const printStyles = [...media.cssRules].filter(rule => rule.selectorText?.startsWith('.print-'))
+  if (!pageRules.length || !media) throw Error('The payslip print stylesheet is unavailable.');
+  const printStyles = [...media.cssRules].filter(rule => rule.selectorText?.startsWith('.print-') ||
+    rule.selectorText?.startsWith('html[data-payslip'))
     .map(rule => rule.cssText).join('\n');
-  const styles = `${pageRule.cssText}
+  const width = payslipSizes[format][1];
+  const styles = `${pageRules.map(rule => rule.cssText).join('\n')}
     * {box-sizing:border-box} body { margin:0; background:#f5f5f9; } h1,h2,p,dl,dd {margin:0}
     table {text-align:left} ${printStyles}
-    @media screen {.print-payslip{max-width:210mm;margin:10px auto;border:1px solid #ddd}
-      .print-instruction{max-width:210mm;margin:10px auto;text-align:center;font:14px Arial;color:#43375e}
-      @media(max-width:640px){.print-payslip{padding:5mm}.print-statement-header h1{font-size:21pt}.print-net p{font-size:18pt}}}
+    @media screen {.print-payslip{max-width:${width}mm;margin:10px auto;border:1px solid #ddd}
+      .print-instruction{max-width:${width}mm;margin:10px auto;text-align:center;font:14px Arial;color:#43375e}}
     @media print {body{background:white}.print-instruction{display:none}}`;
   return people.map((person,index) => {
     const statement = payslipStatement(person,month,approved,brand);
@@ -1374,7 +1403,7 @@ function independentStatements(people,month,approved,brand) {
       `<img src="${esc(brand.logo)}" alt="">`) : statement;
     const id = person.id.replace(/[^a-zA-Z0-9-]/g,'-').slice(0,35);
     return { name:`payslip-${month}-${index + 1}-${id || 'employee'}.html`, text:
-      `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+      `<!doctype html><html lang="en" data-payslip="${format}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
       <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
       <title>Payroll Statement · ${monthLabel(month)}</title><style>${styles}</style></head><body>
       <p class="print-instruction">Use your browser’s Print command to save this statement as a PDF.</p>${body}</body></html>` };
@@ -1386,6 +1415,7 @@ function batchPayslipDialog() {
   const approved = !!active.snapshot, brand = statementBrand(active);
   dialog('Bulk employee payslips', `<p class="muted">${monthLabel(month)} · ${approved ? 'Approved' : 'Draft'}. Select the employees to include.</p>
     ${select('Output','batchMode',[['zip','Separate printable statements (ZIP)'],['print','Print as one owner batch (one page per employee)']],'zip')}
+    ${paperSizeField()}
     <fieldset class="batch-employees"><legend>Employees</legend>${current.people.map(person =>
       `<label class="check"><input type="checkbox" name="batchIds" value="${esc(person.id)}"${approved ? ' checked' : ''}> <span>${esc(person.name)} · ${esc(person.id)}
       ${person.pay ? '' : ' · Amounts unavailable'}</span></label>`).join('')}</fieldset>
@@ -1395,12 +1425,13 @@ function batchPayslipDialog() {
     const people = current.people.filter(person => ids.has(person.id));
     if (!people.length) throw Error('Select at least one employee.');
     if (!approved && !data.has('draftConsent')) throw Error('Confirm that these statements are drafts.');
+    const format = paperSize(data);
     if (data.get('batchMode') === 'print') {
-      printBatch = { month, approved, brand, people };
+      printBatch = { month, approved, brand, people, format };
       return;
     }
     downloadBlob(`pixelcraft-${month}-${approved ? 'approved' : 'draft'}-payslips.zip`,
-      statementZip(independentStatements(people,month,approved,brand)));
+      statementZip(independentStatements(people,month,approved,brand,format)));
     tell(`${countLabel(people.length,'statement')} downloaded.`);
   }, 'Prepare payslips', { full:true, icon:'pay', tone:'teal' });
 }
@@ -1575,7 +1606,7 @@ const actions = {
     if (panel) { panel.focus(); panel.scrollIntoView({ block:'nearest' }); }
     else tell('Import attendance to begin the review.');
   },
-  print: async () => { await logoPaint; window.print(); },
+  print: printPayslipDialog,
   export: () => exportPayroll(false),
   'export-one': () => exportPayroll(true),
 };
@@ -1722,6 +1753,7 @@ modal.addEventListener('submit', async event => {
     const dateButton = returnToDate && document.querySelector('.calendar-date[aria-pressed="true"]');
     (dateButton || document.querySelector('main')).focus({ preventScroll:true });
     if (printBatch) {
+      document.documentElement.dataset.payslip = printBatch.format;
       await logoPaint;
       window.print();
     }
@@ -1734,6 +1766,7 @@ modal.addEventListener('submit', async event => {
 
 window.addEventListener('afterprint',() => {
   printBatch = null;
+  delete document.documentElement.dataset.payslip;
   document.querySelector('.print-batch')?.remove();
 });
 

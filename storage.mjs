@@ -67,9 +67,12 @@ export function readPNG(logo) {
   return { bytes, width, height };
 }
 
+export const COMPANY_DETAIL_LIMITS = { address:200, email:100, phones:80, registration:50 };
+
 function brandingValid(value) {
   if (value == null) return true;
   if (!object(value) || !string(value.name,100) || (value.logo && !value.name.trim())) return false;
+  if (!Object.entries(COMPANY_DETAIL_LIMITS).every(([key,max]) => value[key] == null || string(value[key],max))) return false;
   if (!value.logo) return value.logo === '' || value.logo == null;
   try { readPNG(value.logo); return true; }
   catch { return false; }
