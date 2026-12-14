@@ -671,7 +671,8 @@ function rules() {
   if (p.groMarket) groups.unshift(['GRO Market','rules','violet',[
     ['Mon–Fri and Sunday','8h work + 1h meal before OT'],['Saturday','4h work + 1h meal before OT · extra 3h at 1.5× on completion'],
     ['Poya dates',p.holidays.join(', ') || (active ? 'Enter dates in Edit pay rules' : 'Filled automatically for each month')],
-    ['Paid leave','4 days per month'],['EPF and ETF','Basic salary only'],
+    ['Paid leave','4 days per month'],['Attendance allowance','LKR 10,000 per 26 worked dates, prorated'],
+    ['EPF and ETF','Basic salary only'],
   ]]);
   return heading('Pay rules', active ? `Review the rules for ${monthLabel(workspace.selected)}.` : 'Set the organization defaults used when creating a month.',
     btn(dashIcon('rules') + 'Workspace settings','settings')) +
@@ -953,6 +954,7 @@ function detail(data) {
       'Save this employee’s salary to calculate pay.','pay','', 'teal')}
     <div class="panel-foot muted">Attendance · ${hours(p.counts.regular)} regular · ${hours(p.counts.ot)} OT · ${hours(p.counts.double)} double OT
       ${pay?.saturdayMinutes ? ' · ' + hours(pay.saturdayMinutes) + ' Saturday extra OT' : ''}
+      ${pay?.workedDates == null ? '' : ' · ' + countLabel(pay.workedDates,'worked date')}
       ${p.paidLeave == null ? '' : ' · Paid leave ' + p.paidLeave + ' of 4 days used · ' + Math.max(0,4 - p.paidLeave) + ' remaining'}</div></section>
     ${adjustmentsSection(p,active)}
     ${attendanceSection(p, active)}
@@ -962,7 +964,7 @@ function detail(data) {
 function extraEarningLines(pay) {
   if (!pay) return [];
   return [['Saturday Additional OT',pay.saturdayOvertime],['Poya Day Additional Pay',pay.poyaPay],
-    ['Leave Allowance',pay.leaveAllowance],['Sales Allowance',pay.salesAllowance],
+    ['Attendance Allowance',pay.attendanceAllowance],['Leave Allowance',pay.leaveAllowance],['Sales Allowance',pay.salesAllowance],
     ['Additional earnings',(pay.additionalEarnings || 0) - (pay.leaveAllowance || 0) - (pay.salesAllowance || 0)]]
     .filter(([,amount]) => amount);
 }
@@ -1340,7 +1342,7 @@ function exportPayroll(single) {
     'Basic','Allowances','OT Pay','Double OT Pay','Gross','Employee EPF','Net Before Tax','Employer EPF','Employer ETF','Employer Cost',
     'OT Salary Basis','EPF Earnings Basis','ETF Earnings Basis','Attendance Exceptions']];
   if (premiums) rows[0].push('Saturday Additional OT Minutes','Saturday Additional OT Pay','Poya Days','Poya Day Additional Pay',
-    'Leave Allowance','Sales Allowance','No-pay Leave Deduction');
+    'Leave Allowance','Sales Allowance','No-pay Leave Deduction','Worked Dates','Attendance Allowance');
   for (const p of people) {
     const amounts = ['basic','allowance','overtime','doubleOvertime','gross','employeeEPF','net','employerEPF','employerETF','cost','otBasis','epfBase','etfBase'];
     rows.push([workspace.selected, active.snapshot ? 'Approved' : 'Draft',p.id,p.name,'LKR',p.counts.regular,p.counts.ot,p.counts.double,
@@ -1348,7 +1350,7 @@ function exportPayroll(single) {
     if (premiums) {
       const amount = key => p.pay ? ((p.pay[key] ?? 0) / 100).toFixed(2) : '';
       rows.at(-1).push(p.pay?.saturdayMinutes ?? '',amount('saturdayOvertime'),p.pay?.poyaDays ?? '',amount('poyaPay'),
-        amount('leaveAllowance'),amount('salesAllowance'),amount('leaveDeduction'));
+        amount('leaveAllowance'),amount('salesAllowance'),amount('leaveDeduction'),p.pay?.workedDates ?? '',amount('attendanceAllowance'));
     }
   }
   download(`pixelcraft-${single ? 'employee' : 'payroll'}-${workspace.selected}.csv`, rows.map(row => row.map(csvCell).join(',')).join('\r\n'));

@@ -10,6 +10,27 @@ const now = new Date('2026-12-07T00:00:00Z');
 const decode = (source, key = 'demo') => readBackup(JSON.stringify(createBackup(source,key,now)),key);
 const plain = value => JSON.parse(JSON.stringify(value));
 
+test('GRO Market prorates attendance allowance once per worked date up to 26 dates', () => {
+  const workspace = { ...initialWorkspace('live'), policy:groMarketPolicy(DEFAULT_POLICY) };
+  for (const [worked,allowance] of [[0,0],[20,769231],[26,1000000],[27,1000000]]) {
+    const rows = Array.from({ length:worked + 1 },(_,index) => {
+      const date = '2026-10-' + String(index + 1).padStart(2,'0');
+      const punches = [`Sample,001,001,${date},08:00:00,IN,1,0,0,0,1`];
+      if (index < worked) punches.push(`Sample,001,001,${date},17:00:00,OUT,1,0,0,0,2`);
+      return punches;
+    });
+    const parsed = parseAttendance([HEADER,...rows.flat()].join('\n'));
+    const { workspace:imported } = applyAttendanceImport(workspace,planAttendanceImport(parsed,workspace),3000000);
+    const draft = imported.months['2026-10'];
+    const [{ pay }] = calculate(draft,draft.roster).people;
+    assert.equal(pay.workedDates,worked);
+    assert.equal(pay.attendanceAllowance,allowance);
+    assert.equal(pay.gross,pay.basic + pay.saturdayOvertime + pay.overtime + pay.doubleOvertime + pay.poyaPay + allowance);
+    assert.equal(pay.epfBase,pay.basic);
+    assert.equal(pay.etfBase,pay.basic);
+  }
+});
+
 test('GRO Market CSV import fills official Poya dates for each detected month', () => {
   const workspace = { ...initialWorkspace('live'), policy:groMarketPolicy(DEFAULT_POLICY) };
   const dates = ['2026-05-01','2026-05-02','2026-05-30','2027-02-20'];
