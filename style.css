@@ -692,9 +692,18 @@ legend { font-weight: 650; font-size: 13px; padding: 0 4px; }
   dialog[open] { animation: dialog-enter .2s ease-out; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
-@page employee-payslip { size: A4 portrait; margin: 0; }
+.company-contact { overflow-wrap:anywhere; }
+.company-contact p { margin: .25em 0; white-space:pre-line; }
+@page payslip-a5 { size: A5 portrait; margin: 0; }
+@page payslip-a4 { size: A4 portrait; margin: 0; }
+@page payslip-thermal80 { size: 80mm 250mm; margin: 0; }
+@page payslip-thermal58 { size: 58mm 290mm; margin: 0; }
 @media print {
-  html:has(main > :is(.print-payslip,.print-batch)) { page: employee-payslip; }
+  html[data-payslip="a4"] { --payslip-page:payslip-a4; }
+  html[data-payslip="thermal80"] { --payslip-page:payslip-thermal80; }
+  html[data-payslip="thermal58"] { --payslip-page:payslip-thermal58; }
+  html[data-payslip^="thermal"] { --slip-padding:4mm 5mm; --slip-heading:13pt; --slip-gap:2mm; }
+  html:has(main > :is(.print-payslip,.print-batch)) { page:var(--payslip-page,payslip-a5); }
   body { background: white; }
   #app { display: block; min-height: 0; }
   #app * { animation: none !important; }
@@ -706,58 +715,58 @@ legend { font-weight: 650; font-size: 13px; padding: 0 4px; }
   .page-hero-copy, .page-hero h1, .page-hero p { max-width: none; }
   .payslip-net { background: white; }
   #app:has(main > .print-payslip) main > :not(.print-payslip), #app:has(.print-batch) main > :not(.print-batch) { display: none !important; }
-  .print-batch { display:block; page:employee-payslip; }
+  .print-batch { display:block; page:var(--payslip-page,payslip-a5); }
   .print-batch > .print-payslip + .print-payslip { break-before:page; }
   .print-payslip {
-    display: block; page: employee-payslip; padding: 19mm 19mm 14mm; margin: 0;
-    color: #222339; background: #fff; font: 11pt/1.36 "Segoe UI", Arial, sans-serif;
+    display: block; page:var(--payslip-page,payslip-a5); padding:var(--slip-padding,7mm 9mm); margin:0;
+    color: #222339; background: #fff; font: 8.5pt/1.23 "Segoe UI", Arial, sans-serif;
     font-variant-numeric: tabular-nums;
   }
   .print-statement-header {
-    display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 5mm;
-    padding: 6mm 0 6mm; border-top: 2.4pt solid #33246a; border-bottom: .75pt solid #a4a0af;
+    display: grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:var(--slip-gap,3mm);
+    padding:2mm 0; border-top:1.5pt solid #33246a; border-bottom:.65pt solid #a4a0af;
   }
-  .print-app-identity { color: #565269; font-size: 10pt; margin: 0 0 2mm; }
-  .print-brand { display:flex; align-items:center; gap:2.5mm; margin:0 0 2mm; color:#565269; font-weight:700; font-size:10pt; overflow-wrap:anywhere; min-width:0; }
-  .print-brand :is(canvas,img) { flex:none; max-width:23mm; max-height:8mm; }
-  .print-statement-header h1 { color: #22194c; font-size: 29pt; line-height: 1.15; letter-spacing: -.045em; }
-  .print-status { justify-self: end; font-size: 10pt; font-weight: 700; border: .8pt solid #6a6382; border-radius: 2mm; padding: 2mm 3mm; color: #312755; }
-  .print-status-draft { border-width: 1.3pt; color: #33246a; }
+  .print-app-identity { color:#565269; font-size:8pt; margin:0 0 1mm; }
+  .print-brand { display:flex; align-items:flex-start; gap:2mm; margin:0 0 1mm; color:#222339; overflow-wrap:anywhere; }
+  .print-brand :is(canvas,img) { flex:none; max-width:18mm; max-height:9mm; margin-top:.4mm; }
+  .print-company-contact { color:#565269; font-size:7.5pt; white-space:pre-line; }
+  .print-company-contact p { margin:0; }
+  .print-statement-header h1 { color:#22194c; font-size:var(--slip-heading,17pt); line-height:1.1; }
+  .print-status { justify-self:end; font-size:7.5pt; font-weight:700; border:.7pt solid #6a6382; border-radius:1mm; padding:.8mm 1.4mm; color:#312755; }
   .print-identity {
-    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 3.2mm 5mm;
-    margin: 5mm 0 7mm; padding-bottom: 5mm; border-bottom: .75pt solid #a4a0af;
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1mm var(--slip-gap,3mm);
+    margin:2mm 0 3mm; padding-bottom:2mm; border-bottom:.65pt solid #a4a0af;
   }
   .print-identity > div, .print-attendance dl > div { display: block; padding: 0; border: 0; color: inherit; font-weight: 400; }
   .print-employee { grid-column: 1 / -1; }
-  .print-identity dt, .print-attendance dt { color: #565269; font-size: 10pt; }
-  .print-identity dd { font-size: 11.5pt; font-weight: 680; overflow-wrap: anywhere; }
-  .print-employee dd { color: #22194c; font-size: 14pt; font-weight: 750; }
-  .print-section { margin-top: 7mm; break-inside: avoid; }
-  .print-section h2 { margin: 0 0 2.5mm; color: #282044; font-size: 14pt; font-weight: 730; }
-  .print-section table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11pt; }
-  .print-section :is(th,td) { border: 0; border-bottom: .65pt solid #c7c4d0; padding: 2.4mm 0; }
-  .print-section thead th { color: #565269; font-size: 10pt; font-weight: 600; background: transparent; border-top: .75pt solid #a4a0af; }
-  .print-section tbody th { font-size: 11pt; font-weight: 400; }
+  .print-identity dt, .print-attendance dt { color:#565269; font-size:7.5pt; }
+  .print-identity dd { font-size:8.5pt; font-weight:680; overflow-wrap:anywhere; }
+  .print-employee dd { color:#22194c; font-size:10pt; font-weight:750; }
+  .print-section { margin-top:2.5mm; break-inside:avoid; }
+  .print-section h2 { margin:0 0 .7mm; color:#282044; font-size:9.5pt; font-weight:730; }
+  .print-section table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:8pt; }
+  .print-section :is(th,td) { border:0; border-bottom:.45pt solid #c7c4d0; padding:.45mm 0; }
+  .print-section thead th { color:#565269; font-size:7.5pt; font-weight:600; background:transparent; }
+  .print-section tbody th { font-size:8pt; font-weight:400; overflow-wrap:anywhere; }
   .print-section :is(thead th:last-child,td) { width: 42%; text-align: right; overflow-wrap: anywhere; }
-  .print-section tfoot :is(th,td) { color: #22194c; border-bottom: .9pt solid #746c88; font-weight: 730; font-size: 11.5pt; }
+  .print-section tfoot :is(th,td) { color:#22194c; border-bottom:.7pt solid #746c88; font-weight:730; }
   .print-net {
-    display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.6fr); align-items: center; gap: 5mm;
-    margin-top: 7mm; padding: 4mm 0; border-block: 1.3pt solid #33246a; color: #22194c; break-inside: avoid;
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); align-items:center; gap:var(--slip-gap,3mm);
+    margin-top:3mm; padding:2mm 0; border-block:1pt solid #33246a; color:#22194c; break-inside:avoid;
   }
-  .print-net h2 { font-size: 15pt; }
-  .print-net p { text-align: right; font-weight: 790; font-size: 24pt; line-height: 1.18; letter-spacing: -.045em; overflow-wrap: anywhere; }
-  .print-net p.print-net-wide { font-size: 20pt; }
-  .print-attendance dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 3.2mm 0; border-block: .75pt solid #a4a0af; }
-  .print-attendance dl > div + div { padding-left: 4mm; border-left: .65pt solid #c7c4d0; }
-  .print-attendance dd { color: #282044; font-size: 12pt; font-weight: 700; overflow-wrap: anywhere; }
-  .print-statement-footer { margin-top: 5mm; color: #565269; font-size: 10pt; break-inside: avoid; }
-  .print-payslip-long { padding-block: 18mm 13mm; }
-  .print-payslip-long .print-statement-header { padding-block: 4.5mm; }
-  .print-payslip-long .print-identity { gap: 2.5mm 5mm; margin-block: 4mm 5mm; padding-bottom: 4mm; }
-  .print-payslip-long .print-employee dd { font-size: 12pt; line-height: 1.25; }
-  .print-payslip-long :is(.print-section,.print-net) { margin-top: 6mm; }
-  .print-payslip-long .print-section :is(th,td) { padding-block: 2mm; }
-  .print-payslip-long .print-statement-footer { margin-top: 4mm; }
+  .print-net h2 { font-size:10pt; }
+  .print-net p { text-align:right; font-weight:790; font-size:14pt; line-height:1.12; overflow-wrap:anywhere; }
+  .print-net p.print-net-wide { font-size:11pt; }
+  .print-meta { display:grid; grid-template-columns:1fr 1fr; gap:4mm; break-inside:avoid; }
+  .print-attendance dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(20mm,1fr)); gap:1mm 2mm; padding:1mm 0; border-block:.65pt solid #a4a0af; }
+  .print-attendance dd { color:#282044; font-size:8.5pt; font-weight:700; overflow-wrap:anywhere; }
+  .print-statement-footer { margin-top:2mm; color:#565269; font-size:7.5pt; break-inside:avoid; }
+  html[data-payslip^="thermal"] .print-statement-header { grid-template-columns:minmax(0,1fr); }
+  html[data-payslip^="thermal"] .print-status { justify-self:start; }
+  html[data-payslip^="thermal"] .print-brand { display:block; }
+  html[data-payslip^="thermal"] .print-brand :is(canvas,img) { display:block; margin:0 0 1mm; }
+  html[data-payslip^="thermal"] .print-meta { display:block; }
+  html[data-payslip^="thermal"] .print-section :is(th,td) { background:white; color:black; }
 }
 
 /* Match the PixelCraft site palette. Scoped to marketing-linked preview screens. */
