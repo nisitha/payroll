@@ -276,7 +276,7 @@ export function voidAdjustment(draft,id,index,reason,now = new Date().toISOStrin
     i === index ? { ...entry, voidReason:reason, voidedAt:now } : entry) } };
 }
 
-function earnings(person, counts, policy, adjustments, leaveDeduction, saturdayMinutes, poyaDays) {
+function earnings(person, counts, policy, adjustments, leaveDeduction, { saturdayMinutes, poyaDays, workedDates }) {
   const { basic, allowance } = person;
   const fixed = basic + allowance;
   const enabled = adjustments.filter(entry => !entry.voidReason);
@@ -292,7 +292,8 @@ function earnings(person, counts, policy, adjustments, leaveDeduction, saturdayM
   const legacyGross = fixed + overtime + doubleOvertime;
   const saturdayOvertime = round(BigInt(otBasis) * BigInt(saturdayMinutes) * BigInt(policy.ot), hourlyDenominator);
   const poyaPay = round(BigInt(basic) * BigInt(poyaDays),30n);
-  const gross = legacyGross + additionalEarnings + saturdayOvertime + poyaPay;
+  const attendanceAllowance = policy.groMarket ? round(1000000n * BigInt(Math.min(workedDates,26)),26n) : 0;
+  const gross = legacyGross + additionalEarnings + saturdayOvertime + poyaPay + attendanceAllowance;
   const bases = { basic, fixed, gross:legacyGross };
   const epfBase = basic + (policy.epfBasis === 'basic' ? 0 : (person.epfAllowance ?? 0) + sum(entry => entry.epf));
   const etfBase = policy.groMarket ? basic : bases[policy.etfBasis] + sum(entry => entry.etf);
@@ -301,7 +302,7 @@ function earnings(person, counts, policy, adjustments, leaveDeduction, saturdayM
   const employerEPF = contribution(epfBase, policy.epfEmployer);
   const employerETF = contribution(etfBase, policy.etfEmployer);
   return { basic, allowance, otBasis, epfBase, etfBase, overtime, doubleOvertime, gross, additionalEarnings,
-    ...(policy.groMarket ? { saturdayOvertime, saturdayMinutes, poyaPay, poyaDays,
+    ...(policy.groMarket ? { saturdayOvertime, saturdayMinutes, poyaPay, poyaDays, workedDates, attendanceAllowance,
       leaveAllowance:sum(entry => entry.kind === 'leaveAllowance'), salesAllowance:sum(entry => entry.kind === 'salesAllowance') } : {}),
     advances, otherDeductions, leaveDeduction, employeeEPF, employerEPF, employerETF,
     net: gross - employeeEPF - leaveDeduction - advances - otherDeductions, cost: gross + employerEPF + employerETF };
@@ -378,12 +379,14 @@ export function calculate(draft, roster) {
     const counts = { regular: 0, ot: 0, double: 0 };
     let saturdayMinutes = 0;
     let poyaDays = 0;
+    let workedDates = 0;
     for (const day of days) {
       if (!day.interval || day.exception || identityPending) continue;
       day.worked = Math.floor((day.interval.end - day.interval.start) / 60) - day.interval.break;
       day.counts = classify(day, day.interval, shift, policy);
       for (const key of Object.keys(counts)) counts[key] += day.counts[key];
       if (policy.groMarket) {
+        if (day.worked > 0) workedDates++;
         const saturday = new Date(day.date).getUTCDay() === 6;
         if (day.worked >= (saturday ? 240 : 480)) {
           if (saturday) saturdayMinutes += 180;
@@ -396,7 +399,8 @@ export function calculate(draft, roster) {
     const paidLeave = validLeave.reduce((total,leave) => total + (leave.kind === 'paid' ? leave.days ?? 1 : 0),0);
     const leaveDeduction = validLeave.reduce((sum,leave) => sum + (policy.groMarket && person && leave.kind === 'nopay'
       ? Math.round(person.basic * (leave.days ?? 1) / 30) : leave.amount),0);
-    const pay = person && !identityPending ? earnings(person,counts,policy,adjustments,leaveDeduction,saturdayMinutes,poyaDays) : null;
+    const pay = person && !identityPending ?
+      earnings(person,counts,policy,adjustments,leaveDeduction,{ saturdayMinutes,poyaDays,workedDates }) : null;
     let paymentException = pay && pay.net < 0 ? 'Deductions exceed available pay.' : '';
     if (policy.groMarket && paidLeave > 4) {
       paymentException = 'Paid leave exceeds 4 days. Record approved extra leave as no-pay.';
