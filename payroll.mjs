@@ -486,7 +486,7 @@ export function addManualPunch(workspace,input,now = new Date().toISOString()) {
   const time = /^\d{2}:\d{2}$/.test(input.time) ? input.time + ':00' : input.time;
   if (!validDate(date) || blank(name) || blank(id) || id.length > 1000 || name.length > 1000 ||
     ['__proto__','prototype','constructor'].includes(id) || !validTime(time) ||
-    !['IN','OUT'].includes(direction) || !reason || reason.length > 500) throw Error('Enter a valid date, employee, time, direction and reason.');
+    !['IN','OUT'].includes(direction) || reason.length > 500) throw Error('Enter a valid date, employee and punch time. The optional reason can be up to 500 characters.');
   const month = date.slice(0,7);
   const policy = workspace.policy.groMarket ? groMarketPolicy(workspace.policy,month) : workspace.policy;
   const draft = workspace.months[month] || { ...makeDraft({ punches:[], issues:[], excluded:0, duplicates:0 },policy), roster:{} };
@@ -498,6 +498,17 @@ export function addManualPunch(workspace,input,now = new Date().toISOString()) {
   });
   if (!Object.hasOwn(updated.roster,id) && Object.hasOwn(workspace.roster,id)) updated.roster = { ...updated.roster,[id]:workspace.roster[id] };
   return { ...workspace, selected:month, months:{ ...workspace.months,[month]:updated } };
+}
+
+export function addManualPunchTimes(workspace,input) {
+  const { inTime, outTime } = input;
+  if (!inTime && !outTime) throw Error('Enter an IN time, an OUT time, or both.');
+  const withIn = inTime ? addManualPunch(workspace,{ ...input, direction:'IN', time:inTime }) : workspace;
+  const updated = outTime ? addManualPunch(withIn,{ ...input, direction:'OUT', time:outTime }) : withIn;
+  if (inTime && outTime && seconds(outTime) <= seconds(inTime)) {
+    throw Error('For punches on the same date, OUT must be after IN.');
+  }
+  return updated;
 }
 
 export function voidManualPunch(draft,id,date,index,reason,now = new Date().toISOString()) {

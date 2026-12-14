@@ -112,7 +112,7 @@ function punchValid(punch, month) {
 
 function manualRecordValid(record) {
   return object(record) && choice(record.direction,['IN','OUT']) && time(record.time,true) &&
-    string(record.reason,500) && !!record.reason.trim() && string(record.recordedAt,40) && !Number.isNaN(Date.parse(record.recordedAt)) &&
+    string(record.reason,500) && string(record.recordedAt,40) && !Number.isNaN(Date.parse(record.recordedAt)) &&
     (record.voidReason == null && record.voidedAt == null ||
       string(record.voidReason,500) && !!record.voidReason.trim() && string(record.voidedAt,40) && !Number.isNaN(Date.parse(record.voidedAt)));
 }

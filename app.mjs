@@ -1,6 +1,6 @@
 import { calculate, coverage, planAttendanceImport, applyAttendanceImport, approve, manualInterval, parseAttendance, groMarketPolicy, poyaDates,
   validDate, effectiveShift, effectivePolicy, requiresEPFBasisReview, legacyApprovedEPF, DEFAULT_POLICY,
-  addManualPunch, voidManualPunch, updateLeave, addAdjustment, voidAdjustment, LEAVE_TYPES, ADJUSTMENT_TYPES, payrollRegister } from './payroll.mjs';
+  addManualPunchTimes, voidManualPunch, updateLeave, addAdjustment, voidAdjustment, LEAVE_TYPES, ADJUSTMENT_TYPES, payrollRegister } from './payroll.mjs';
 import { openStore, loadWorkspace, saveWorkspace, createBackup, readBackup, planBackupRestore,
   readPNG, MAX_BACKUP_BYTES, statementZip } from './storage.mjs';
 import { initialWorkspace, initialSampleWorkspace, SYNTHETIC_CSV } from './demo.mjs';
@@ -780,7 +780,7 @@ function attendanceDayContent(person, cell, active) {
         ${punch.exactRepeats ? ' · ' + countLabel(punch.exactRepeats,'exact repeat') : ''}</small>
         ${record.ignoredRepeats?.some(repeat => repeat.time === punch.time && repeat.direction === punch.direction) ?
           '<small>Ignored start repeat</small>' : ''}
-        ${punch.reason ? `<span class="manual-reason">${esc(punch.reason)}${punch.voidReason ? ' · Void reason: ' + esc(punch.voidReason) : ''}</span>` : ''}
+        ${punch.reason || punch.voidReason ? `<span class="manual-reason">${esc(punch.reason || '')}${punch.voidReason ? (punch.reason ? ' · ' : '') + 'Void reason: ' + esc(punch.voidReason) : ''}</span>` : ''}
         ${!active.snapshot && punch.source === 'Manual entry' && !punch.voidReason ? btn('Void punch','void-punch','quiet',
           `${rawId(person.id)} data-date="${date}" data-index="${manual.findIndex(item =>
             item.time === punch.time && item.direction === punch.direction && !item.voidReason)}"`) : ''}</li>`).join('')}</ul></div>` : ''}
@@ -1201,17 +1201,17 @@ function manualPunchDialog(id, specifiedDate) {
     <div class="form-grid">${field('Job ID','manualId','','required maxlength="1000" autocomplete="off"')}
     ${field('Employee name','manualName','','required maxlength="1000" autocomplete="off"')}</div>`}
     <div class="form-grid">${field('Punch date','manualDate',initialDate,`type="date" max="${today}" required${specifiedDate ? ' readonly' : ''}`)}
-    ${select('Direction','manualDirection',[['IN','IN'],['OUT','OUT']], 'IN')}
-    ${field('Punch time','manualTime','','type="time" step="1" required')}</div>
-    <label class="field"><span>Reason for manual entry</span><textarea name="reason" rows="2" maxlength="500" required></textarea></label>
-    <p class="muted">Enter one verified punch at a time. The entry stays separate from device punches.</p>`, async data => {
+    ${field('IN time','manualIn','','type="time" step="1"')}
+    ${field('OUT time','manualOut','','type="time" step="1"')}</div>
+    <label class="field"><span>Reason (optional)</span><textarea name="reason" rows="2" maxlength="500"></textarea></label>
+    <p class="muted">Enter both times for the same date, or fill in just the missing punch.</p>`, async data => {
     const date = data.get('manualDate');
     if (date > todayInColombo()) throw Error('Enter a date through today in Sri Lanka.');
-    await commit(addManualPunch(workspace,{ id:id || data.get('manualId'), name:person?.name || data.get('manualName'),
-      date,time:data.get('manualTime'), direction:data.get('manualDirection'), reason:data.get('reason') }));
+    await commit(addManualPunchTimes(workspace,{ id:id || data.get('manualId'), name:person?.name || data.get('manualName'),
+      date,inTime:data.get('manualIn'), outTime:data.get('manualOut'), reason:data.get('reason') }));
     attendanceDate = date;
-    tell('Manual punch recorded.');
-  }, 'Record punch', { full:!person, icon:'punches', tone:'teal' });
+    tell(data.get('manualIn') && data.get('manualOut') ? 'IN and OUT recorded.' : 'Manual punch recorded.');
+  }, 'Save punches', { full:!person, icon:'punches', tone:'teal' });
 }
 
 function voidPunchDialog(id,date,index) {

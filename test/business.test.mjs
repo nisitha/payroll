@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initialWorkspace } from '../demo.mjs';
-import { HEADER, addManualPunch, voidManualPunch, approve, calculate, planAttendanceImport, applyAttendanceImport, parseAttendance,
+import { HEADER, addManualPunch, addManualPunchTimes, voidManualPunch, approve, calculate, planAttendanceImport, applyAttendanceImport, parseAttendance,
   updateLeave, addAdjustment, voidAdjustment, payrollRegister, makeDraft, groMarketPolicy, DEFAULT_POLICY } from '../payroll.mjs';
 import { createBackup, planBackupRestore, readBackup, statementZip } from '../storage.mjs';
 
@@ -130,6 +130,20 @@ test('invalid versions, scope, dates, policies, incomplete snapshots and spoofed
 
 const manual = (direction,time,overrides = {}) => ({
   id:'0009', name:'Synthetic Manual', date:'2026-11-02', direction,time,reason:'Verified with employee', ...overrides,
+});
+
+test('manual entry saves a pair without a reason and rejects a duplicate without a partial update', () => {
+  const workspace = initialWorkspace('live');
+  const input = { id:'001', name:'Sample', date:'2026-11-02', inTime:'08:30', outTime:'17:30' };
+  const updated = addManualPunchTimes(workspace,input);
+  const records = updated.months[month].manualPunches['001'].dates[input.date];
+  assert.deepEqual(records.map(({ direction,time,reason }) => [direction,time,reason]),
+    [['IN','08:30:00',''],['OUT','17:30:00','']]);
+  assert.deepEqual(decode(updated,'live').data.months[month].manualPunches,updated.months[month].manualPunches);
+  assert.throws(() => addManualPunchTimes(updated,{ ...input, inTime:'08:20' }),/already recorded/);
+  assert.throws(() => addManualPunchTimes(workspace,{ ...input, outTime:'08:00' }),/OUT must be after IN/);
+  assert.equal(records.length,2);
+  assert.deepEqual(workspace.months,{});
 });
 
 test('manual entry can open a month, preserves leading zeros and audit evidence, and computes one paired shift', () => {
